@@ -1,0 +1,343 @@
+import { Theme, Tone } from "../theme.slint";
+import { Ui, ThreadRow, RowKind, Line, Action } from "../state.slint";
+import { Icon, Btn, ButtonStyle, Chip, Tag, HexAvatar, Clickable, Field } from "../components/controls.slint";
+import { BlockView, StepMark } from "../components/blocks.slint";
+import { ListView } from "std-widgets.slint";
+
+component Prose inherits Text {
+    color: Theme.text;
+    font-size: Theme.prose-size;
+    line-height-factor: 1.17;
+    wrap: word-wrap;
+}
+
+component TypingDots inherits HorizontalLayout {
+    spacing: 4px;
+    alignment: start;
+    height: 22px;
+    accessible-role: AccessibleRole.text;
+    accessible-label: Ui.assistant + " is writing";
+    for index in 3: Rectangle {
+        width: 6px;
+        Rectangle {
+            width: 6px;
+            height: 6px;
+            border-radius: 3px;
+            background: Theme.muted;
+            // A slow wave. It exists only while this row does.
+            private property <float> at: mod(animation-tick() / 1.2s + (3 - index) * 0.125, 1);
+            y: 8px - (Theme.reduced-motion || self.at > 0.6 ? 0px : 4px * sin(self.at * 300deg).max(0));
+        }
+    }
+}
+
+component CardLine inherits HorizontalLayout {
+    in property <Line> line;
+    spacing: 9px;
+    padding-top: 3px;
+    padding-bottom: 3px;
+    if root.line.kind == "step": VerticalLayout { alignment: center; StepMark { state: root.line.mark; } }
+    if root.line.kind == "step": VerticalLayout { alignment: center; Rectangle { width: 10px; height: 10px; border-radius: 3px; background: Theme.role(root.line.role); } }
+    if root.line.kind == "agent": VerticalLayout { alignment: center; HexAvatar { kind: root.line.role; short: root.line.mark; size: 22px; font-scale: 0.45; } }
+    if root.line.kind == "item": Text { text: "•"; color: Theme.muted; }
+    if root.line.title != "": Text {
+        text: root.line.title;
+        color: root.line.kind == "note" ? Theme.cherry-text : root.line.kind == "field" ? Theme.faint : Theme.text;
+        font-family: root.line.kind == "note" ? Theme.mono : Theme.font;
+        font-size: root.line.kind == "note" ? 12px : root.line.kind == "field" || root.line.kind == "round" ? Theme.small : Theme.body;
+        font-weight: root.line.kind == "agent" || root.line.kind == "heading" || root.line.kind == "round" ? 700 : 400;
+        min-width: root.line.kind == "field" ? 70px : 0px;
+        vertical-alignment: top;
+    }
+    if root.line.text != "" || root.line.kind == "heading": Text {
+        text: root.line.text;
+        color: root.line.kind == "note" || root.line.kind == "agent" ? Theme.muted : Theme.text;
+        font-size: root.line.kind == "note" || root.line.kind == "field" || root.line.kind == "round" ? Theme.small : Theme.body;
+        wrap: root.line.kind == "note" ? no-wrap : word-wrap;
+        overflow: elide;
+        horizontal-stretch: 1;
+    }
+    if root.line.note != "": Text { text: root.line.note; color: Theme.faint; font-size: Theme.small; }
+}
+
+component CardBody inherits Rectangle {
+    in property <ThreadRow> item;
+    background: Theme.panel;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Theme.line;
+    clip: true;
+    if root.item.washed: Rectangle { background: Theme.soft(root.item.edge); }
+    if root.item.edge != Tone.none: Rectangle {
+        x: 0;
+        width: 3px;
+        background: root.item.edge == Tone.cherry ? Theme.cherry : Theme.tone(root.item.edge);
+    }
+    VerticalLayout {
+        padding: 12px;
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 6px;
+        HorizontalLayout {
+            spacing: 8px;
+            height: 20px;
+            if root.item.icon != "": VerticalLayout { alignment: center; Icon { name: root.item.icon; size: 15px; colorize: Theme.text; } }
+            Text { text: root.item.title; color: Theme.text; font-weight: 600; vertical-alignment: center; overflow: elide; }
+            if root.item.tag != "": Tag { text: root.item.tag; tone: root.item.tag-tone; }
+            Text { text: root.item.note; color: Theme.faint; font-size: Theme.meta; font-weight: 500; vertical-alignment: center; horizontal-alignment: right; horizontal-stretch: 1; overflow: elide; }
+        }
+        if root.item.lead != "": Text { text: root.item.lead; color: Theme.text; wrap: word-wrap; }
+        if root.item.path != "": Text { text: root.item.path; color: Theme.text; font-family: Theme.mono; font-size: Theme.small; wrap: char-wrap; }
+        if root.item.text != "": Text { text: root.item.text; color: Theme.muted; font-size: 13px; wrap: word-wrap; }
+        if root.item.quote != "": HorizontalLayout {
+            spacing: 10px;
+            Rectangle { width: 3px; background: Theme.red; }
+            Text { text: root.item.quote; color: Theme.muted; font-italic: true; wrap: word-wrap; horizontal-stretch: 1; }
+        }
+        if root.item.boxed != "": Rectangle {
+            background: Theme.panel2;
+            border-width: 1px;
+            border-color: Theme.line;
+            border-radius: 8px;
+            VerticalLayout {
+                padding: 8px;
+                padding-left: 10px;
+                padding-right: 10px;
+                Text {
+                    text: root.item.boxed;
+                    color: Theme.text;
+                    font-size: root.item.boxed-mono ? 12px : 13px;
+                    font-family: root.item.boxed-mono ? Theme.mono : Theme.font;
+                    wrap: word-wrap;
+                }
+            }
+        }
+        if root.item.lines.length > 0: VerticalLayout { for line in root.item.lines: CardLine { line: line; } }
+        if root.item.stats.length > 0: HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+            padding-top: 4px;
+            for stat in root.item.stats: Rectangle {
+                min-width: 84px;
+                border-radius: 8px;
+                background: Theme.panel2;
+                VerticalLayout {
+                    padding: 7px;
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    Text { text: stat.value; color: Theme.text; font-size: 15px; font-weight: 700; }
+                    Text { text: stat.label; color: Theme.faint; font-size: Theme.tiny; }
+                }
+            }
+        }
+        if root.item.challenge: HorizontalLayout {
+            spacing: 8px;
+            padding-top: 2px;
+            question := Field {
+                label: "Challenge";
+                placeholder: "Ask for a better reason or a narrower scope";
+                horizontal-stretch: 1;
+                accepted => { ask.clicked(); }
+            }
+            VerticalLayout {
+                alignment: center;
+                ask := Btn {
+                    text: "Ask";
+                    small: true;
+                    clicked => {
+                        if (!question.text.is-empty) { Ui.challenge(root.item.id, question.text); question.text = ""; }
+                    }
+                }
+            }
+        }
+        if root.item.actions.length > 0: HorizontalLayout {
+            alignment: start;
+            spacing: 8px;
+            padding-top: 4px;
+            for action in root.item.actions: Btn {
+                text: action.label;
+                small: true;
+                enabled: !action.done;
+                style: action.style == "primary" ? ButtonStyle.primary : action.style == "danger" ? ButtonStyle.danger : ButtonStyle.plain;
+                clicked => {
+                    if (action.decides) { Ui.decide(root.item.id, action.id); } else { Ui.act(root.item.id, action.id); }
+                }
+            }
+        }
+        // Counts the seconds left to undo a handoff.
+        if root.item.undo: undo-line := Rectangle {
+            height: 3px;
+            private property <float> left: 1;
+            init => { self.left = 0; }
+            animate left { duration: 3s; }
+            Rectangle { x: 0; width: parent.width * undo-line.left; border-radius: 2px; background: Theme.cherry; }
+        }
+        if root.item.result != "": HorizontalLayout {
+            spacing: 6px;
+            padding-top: 2px;
+            VerticalLayout { alignment: start; padding-top: 1px; Icon { name: root.item.result-icon; size: 15px; colorize: Theme.tone(root.item.result-tone); } }
+            Text { text: root.item.result; color: Theme.tone(root.item.result-tone); font-weight: 600; wrap: word-wrap; horizontal-stretch: 1; }
+        }
+    }
+}
+
+component RunHeader inherits Clickable {
+    in property <ThreadRow> item;
+    private property <float> part: root.item.total > 0 ? root.item.done / root.item.total : 0;
+    label: root.item.title + ", " + root.item.done + " of " + root.item.total + " steps, " + root.item.tag;
+    accessible-expandable: true;
+    accessible-expanded: root.item.open;
+    ring-radius: 12px;
+    height: root.item.kind == RowKind.segment ? 34px : 42px;
+    clicked => { Ui.toggle-run(root.item.kind == RowKind.segment ? root.item.id : root.item.run); }
+    Rectangle {
+        background: Theme.panel;
+        border-top-left-radius: 12px;
+        border-top-right-radius: 12px;
+        border-bottom-left-radius: root.item.joined ? 0px : 12px;
+        border-bottom-right-radius: root.item.joined ? 0px : 12px;
+        border-width: 1px;
+        border-color: root.hovered ? Theme.line2 : Theme.line;
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 10px;
+        if root.item.kind == RowKind.run: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 22px;
+                height: 22px;
+                Rectangle { width: 20.2px; height: 20.2px; border-radius: 10.1px; border-width: 2.2px; border-color: Theme.line2; }
+                if root.part >= 1: Rectangle { width: 20.2px; height: 20.2px; border-radius: 10.1px; border-width: 2.2px; border-color: Theme.cherry; }
+                if root.part > 0 && root.part < 1: Path {
+                    viewbox-width: 22; viewbox-height: 22;
+                    stroke: Theme.cherry;
+                    stroke-width: 2.2px;
+                    MoveTo { x: 11; y: 2; }
+                    ArcTo { radius-x: 9; radius-y: 9; sweep: true; large-arc: root.part > 0.5; x: 11 + 9 * sin(root.part * 360deg); y: 11 - 9 * cos(root.part * 360deg); }
+                }
+            }
+        }
+        if root.item.kind == RowKind.segment: VerticalLayout { alignment: center; Icon { name: "right"; size: 15px; } }
+        Text {
+            text: root.item.title;
+            color: root.item.kind == RowKind.segment ? Theme.muted : Theme.text;
+            font-size: root.item.kind == RowKind.segment ? Theme.small : Theme.body;
+            font-weight: 600;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+        Text { text: root.item.note; color: Theme.faint; font-size: root.item.kind == RowKind.segment ? Theme.small : Theme.body; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; min-width: 0; }
+        if root.item.kind == RowKind.run: Text { text: root.item.done + " of " + root.item.total + " steps"; color: Theme.faint; vertical-alignment: center; }
+        if root.item.kind == RowKind.run: VerticalLayout { alignment: center; Tag { text: root.item.tag; tone: root.item.tag-tone; } }
+        VerticalLayout { alignment: center; Icon { name: root.item.open ? "chev" : "right"; size: 15px; } }
+    }
+}
+
+component RowView inherits VerticalLayout {
+    in property <ThreadRow> item;
+    /// Space below the frame of a run.
+    out property <length> gap: 18px;
+    padding-top: root.item.indent ? 12px : 0px;
+    padding-bottom: root.item.joined ? 0px : root.item.indent ? 14px + root.gap
+        : root.item.kind == RowKind.run || root.item.kind == RowKind.segment ? 10px : 18px;
+    padding-left: root.item.indent ? 34px : 0px;
+    padding-right: root.item.indent ? 12px : 0px;
+
+    if root.item.kind == RowKind.user: HorizontalLayout {
+        alignment: end;
+        bubble := Rectangle {
+            max-width: root.width * 78%;
+            background: Theme.bubble;
+            border-width: 1px;
+            border-color: Theme.wine-line;
+            border-top-left-radius: 18px;
+            border-top-right-radius: 18px;
+            border-bottom-left-radius: 18px;
+            border-bottom-right-radius: 6px;
+            VerticalLayout {
+                padding: 10px;
+                padding-left: 14px;
+                padding-right: 14px;
+                Prose { text: root.item.text; }
+            }
+        }
+    }
+    if root.item.kind == RowKind.run || root.item.kind == RowKind.segment: RunHeader { item: root.item; }
+    if root.item.kind == RowKind.chips: HorizontalLayout {
+        padding-left: 38px;
+        spacing: 8px;
+        alignment: start;
+        for chip in root.item.actions: Chip { text: chip.label; icon: chip.icon; done: chip.done; clicked => { Ui.act(root.item.id, chip.id); } }
+    }
+    if root.item.kind == RowKind.text || root.item.kind == RowKind.typing || root.item.kind == RowKind.card: HorizontalLayout {
+        spacing: 10px;
+        VerticalLayout { alignment: start; HexAvatar { kind: root.item.role; short: root.item.short; } }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 3px;
+            Text { text: root.item.who; color: Theme.muted; font-size: Theme.small; }
+            if root.item.kind == RowKind.typing: TypingDots { }
+            if root.item.kind == RowKind.text: Rectangle {
+                background: Theme.prose;
+                border-radius: 10px;
+                VerticalLayout { for block in root.item.blocks: BlockView { block: block; follow(number) => { Ui.follow-answer(root.item.id, number); } } }
+            }
+            if root.item.kind == RowKind.card: CardBody { item: root.item; }
+        }
+    }
+}
+
+export component Thread inherits Rectangle {
+    private property <bool> follow: true;
+    private property <int> end <=> Ui.thread-end;
+    changed end => { if (root.follow) { list.to-end(); } }
+    public function jump() { root.follow = true; list.to-end(); }
+
+    list := ListView {
+        function to-end() { self.content-y = min(0px, self.visible-height - self.content-height); self.before = self.content-y; }
+        // Rows settle their height after they appear; keep the newest one in view.
+        changed content-height => { if (root.follow) { self.to-end(); } }
+        changed visible-height => { if (root.follow) { self.to-end(); } }
+        // Whoever scrolls up wants to read there, also right above the end.
+        private property <length> before;
+        scrolled => {
+            root.follow = self.content-y <= self.before && -self.content-y + self.visible-height > self.content-height - 40px;
+            self.before = self.content-y;
+        }
+        for row[index] in Ui.thread: Rectangle {
+            width: list.visible-width;
+            height: view.preferred-height + (index == 0 ? 20px : 0px);
+            // The rows of a run share one frame. Each draws its part, the last one closes it.
+            if row.indent: Rectangle {
+                x: view.x;
+                y: 0;
+                width: view.width;
+                height: parent.height - (row.joined ? 0px : view.gap);
+                clip: true;
+                Rectangle {
+                    y: -12px;
+                    height: parent.height + (row.joined ? 24px : 12px);
+                    border-radius: 12px;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    background: Theme.panel;
+                }
+            }
+            if row.indent: Rectangle { x: view.x + 22px; height: parent.height - (row.joined ? 0px : view.gap + 1px); y: 0; width: 2px; background: Theme.line2; }
+            view := RowView {
+                x: (parent.width - self.width) / 2;
+                y: index == 0 ? 20px : 0px;
+                width: min(780px, parent.width - 48px);
+                item: row;
+            }
+        }
+    }
+    if !root.follow: HorizontalLayout {
+        y: parent.height - 40px;
+        height: 28px;
+        alignment: center;
+        Btn { text: "Jump to latest"; icon: "down"; small: true; clicked => { root.jump(); } }
+    }
+}

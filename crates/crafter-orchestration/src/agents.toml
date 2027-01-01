@@ -1,0 +1,85 @@
+# Who works for King. This file is part of Crafter. To change a role or add one, write a
+# [[role]] block into agents.toml in Crafter's settings folder; the same id replaces a
+# block of this file.
+#
+# tools:   Claude Code's names. A task can only take tools away.
+# shell:   off, ask (every command needs your OK) or green (commands that are known to be
+#          safe run in green folders, all others need your OK).
+# prompt:  what the role is told. Empty for Crafter's own text.
+
+[[role]]
+id = "king"
+label = "King"
+about = "Plans large requests"
+tools = ["Read", "Grep", "Glob", "WebSearch", "WebFetch"]
+shell = "off"
+
+[[role]]
+id = "scout"
+label = "Scout"
+about = "Finds out what is there or on the web, without changing it"
+tools = ["Read", "Grep", "Glob", "WebSearch", "WebFetch"]
+shell = "off"
+
+[[role]]
+id = "builder"
+label = "Builder"
+about = "Writes and changes files, and runs the tests"
+tools = ["Read", "Grep", "Glob", "Edit", "Write", "NotebookEdit", "Bash", "WebSearch", "WebFetch"]
+shell = "green"
+
+[[role]]
+id = "reviewer"
+label = "Reviewer"
+about = "Checks the work of a Builder against the task"
+tools = ["Read", "Grep", "Glob"]
+shell = "off"
+
+[[role]]
+id = "pilot"
+label = "Pilot"
+about = "Reserved for an agent that sees the screen"
+tools = []
+shell = "off"
+enabled = false
+
+[[role]]
+id = "hand"
+label = "Hand"
+about = "Uses apps, the browser and connections, with your yes"
+tools = ["WebSearch", "WebFetch"]
+shell = "off"
+
+# Other companies' agents. Nobody can use them until the user has set one up.
+[[role]]
+id = "codex"
+label = "Codex"
+about = "OpenAI's agent. Works in a copy, not locked"
+tools = ["Edit", "Write"]
+shell = "off"
+enabled = false
+
+[[role]]
+id = "copilot"
+label = "Copilot"
+about = "GitHub's agent. Works in a copy, not locked"
+tools = ["Edit", "Write"]
+shell = "off"
+enabled = false
+
+[[role]]
+id = "custom"
+label = "Own agent"
+about = "Your own command. Works in a copy, not locked"
+tools = ["Edit", "Write"]
+shell = "off"
+enabled = false
+
+# Reserved for an agent that sees the screen (docs/architecture.md). It can do nothing yet.
+[[role]]
+id = "pilot"
+label = "Pilot"
+about = "Reserved for a screen agent"
+tools = []
+shell = "off"
+enabled = false

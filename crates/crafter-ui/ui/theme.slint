@@ -1,0 +1,134 @@
+// Every colour, font, size and duration in the interface. Values come from the
+// reference; no other file may contain a colour.
+
+export enum Tone { none, cherry, green, yellow, red, violet }
+
+export global Theme {
+    in-out property <bool> dark: true;
+    /// The app setting. Windows' own "Show animations" switch is honoured by Slint.
+    in-out property <bool> reduced-motion;
+    /// The colour that stands out. Black, white and the greys stay the same with all of them.
+    in-out property <string> accent: "cherry";
+    out property <[string]> accents: ["cherry", "brown", "orange", "gold", "yellow", "green", "blue", "purple", "pink"];
+
+    // Surfaces
+    // One step bluer than the reference: NVIDIA's OpenGL shows exactly #0D0B0C as black,
+    // and a faint shadow on #0D0B0D makes that colour.
+    out property <color> bg: dark ? #0D0B0E : #FBF7F6;
+    out property <color> bg2: dark ? #120F12 : #F5EFEE;
+    out property <color> panel: dark ? #171316 : #FFFFFF;
+    out property <color> panel2: dark ? #1D181C : #F9F4F3;
+    out property <color> panel3: dark ? #262025 : #F1E9E8;
+    out property <color> line: dark ? #2B2429 : #EADFDE;
+    out property <color> line2: dark ? #3A3138 : #DACCCB;
+    out property <color> scrim: #0A060873;
+    out property <color> shadow: dark ? #00000080 : #3C141E24;
+    // The small orb lies on any wallpaper, so it brings its own dark ground in both themes.
+    out property <color> floating-orb: dark ? #0D0B0ECC : #0D0B0E;
+    out property <color> floating-ring: #FFFFFF1F;
+    // Behind chat text: the orb shows through, the text stays readable.
+    out property <color> prose: bg.with-alpha(72%);
+
+    // Text
+    out property <color> text: dark ? #F3EEF0 : #1C1417;
+    out property <color> muted: dark ? #A99EA5 : #625459;
+    out property <color> faint: dark ? #7A6F76 : #8E8085;
+    // White cannot be read on yellow.
+    out property <color> on-accent: accent == "yellow" || accent == "gold" ? #1C1417 : #FFFFFF;
+
+    // Accents
+    // Cherry is the one of the reference and gave them their names.
+    private property <bool> is-cherry: accent == "cherry";
+    out property <color> cherry: accent-colour(accent);
+    out property <color> cherry-hover: is-cherry ? (dark ? #F03558 : #D0102F) : dark ? cherry.brighter(14%) : cherry.darker(10%);
+    out property <color> cherry-press: is-cherry ? (dark ? #C70F33 : #B40D29) : cherry.darker(dark ? 14% : 26%);
+    out property <color> cherry-text: dark ? accent-bright(accent) : accent-deep(accent);
+    out property <color> cherry-soft: cherry.with-alpha(dark ? 14.12% : 10.2%);
+    out property <color> wine: accent-dark(accent);
+    out property <color> wine-soft: wine.with-alpha(dark ? 41.96% : 10.2%);
+    out property <color> wine-line: is-cherry ? (dark ? #4A1220 : #E2C5CC) : dark ? wine.darker(40%) : #FFFFFF.mix(cherry, 74%);
+    out property <color> bubble: dark ? wine-soft : is-cherry ? #F7E3E7 : #FFFFFF.mix(cherry, 87%);
+    out property <color> green: dark ? #34C38A : #11875A;
+    out property <color> green-soft: dark ? #34C38A21 : #11875A1A;
+    out property <color> yellow: dark ? #F0B941 : #9A6B00;
+    out property <color> yellow-soft: dark ? #F0B94121 : #F0B9412E;
+    out property <color> red: dark ? #FF6A4D : #C23B1C;
+    out property <color> red-soft: dark ? #FF6A4D21 : #C23B1C1A;
+    out property <color> violet: dark ? #A889FF : #7A52E0;
+    out property <color> violet-soft: dark ? #A889FF24 : #7A52E01A;
+
+    // The wine lens behind the orb in the light theme.
+    out property <brush> lens: is-cherry ? @radial-gradient(circle, #1B0A10 0%, #240C14 34%, #3A0E1C8C 50%, #6B132800 66%)
+        : @radial-gradient(circle, wine.darker(300%) 0%, wine.darker(200%) 34%, wine.darker(80%).with-alpha(55%) 50%, wine.with-alpha(0%) 66%);
+
+    // Type
+    out property <string> font: "Segoe UI Variable Text";
+    out property <string> display: "Segoe UI Variable Display";
+    out property <string> mono: "Cascadia Mono";
+    out property <length> body: 13.5px;
+    out property <length> prose-size: 14.5px;
+    out property <length> small: 12.5px;
+    out property <length> meta: 12px;
+    out property <length> tiny: 11px;
+
+    // Motion
+    out property <duration> hover: reduced-motion ? 0ms : 120ms;
+    out property <duration> panel-move: reduced-motion ? 0ms : 180ms;
+    out property <duration> orb-move: reduced-motion ? 0ms : 450ms;
+
+    public pure function accent-colour(name: string) -> color {
+        name == "brown" ? #9C6240 : name == "orange" ? #CF5A14 : name == "gold" ? #C9971C : name == "yellow" ? #F2CF1D
+            : name == "green" ? #1E8F5A : name == "blue" ? #2F6FE4 : name == "purple" ? #8B4DE8 : name == "pink" ? #DB2F86 : #E3173E
+    }
+    // For text on dark ground.
+    pure function accent-bright(name: string) -> color {
+        name == "brown" ? #D9A27E : name == "orange" ? #FF9A5C : name == "gold" ? #E3B84A : name == "yellow" ? #F7DC4E
+            : name == "green" ? #4CCB8F : name == "blue" ? #74A5FF : name == "purple" ? #B48CFF : name == "pink" ? #FF74B5 : #FF4D6D
+    }
+    // For text on white ground.
+    pure function accent-deep(name: string) -> color {
+        name == "brown" ? #7F4A2B : name == "orange" ? #A84408 : name == "gold" ? #7A5A06 : name == "yellow" ? #6E5B00
+            : name == "green" ? #13704A : name == "blue" ? #1F55B8 : name == "purple" ? #6B2FC7 : name == "pink" ? #B81E6C : #C8102E
+    }
+    pure function accent-dark(name: string) -> color {
+        name == "brown" ? #4A2C1A : name == "orange" ? #5A2A10 : name == "gold" ? #4D3A0C : name == "yellow" ? #4F430A
+            : name == "green" ? #12452F : name == "blue" ? #1A3263 : name == "purple" ? #3B1E6B : name == "pink" ? #661A42 : #6B1328
+    }
+
+    public pure function tone(tone: Tone) -> color {
+        tone == Tone.cherry ? cherry-text : tone == Tone.green ? green : tone == Tone.yellow ? yellow
+            : tone == Tone.red ? red : tone == Tone.violet ? violet : muted
+    }
+
+    public pure function soft(tone: Tone) -> color {
+        tone == Tone.cherry ? cherry-soft : tone == Tone.green ? green-soft : tone == Tone.yellow ? yellow-soft
+            : tone == Tone.red ? red-soft : tone == Tone.violet ? violet-soft : panel3
+    }
+
+    public pure function role(kind: string) -> color {
+        kind == "king" ? #C98B5B : kind == "herald" ? cherry : kind == "scout" ? #2BB3A3
+            : kind == "builder" ? #5B8DEF : kind == "reviewer" ? #9A7BF0 : kind == "steward" ? #8DB36B
+            : kind == "hand" ? #E07BC7 : #8E8085
+    }
+
+    public pure function zone(name: string) -> color {
+        name == "green" ? green : name == "yellow" ? yellow : red
+    }
+
+    public pure function zone-name(name: string) -> string {
+        name == "green" ? "Full go" : name == "yellow" ? "Ask first" : "Locked"
+    }
+
+    public pure function note(kind: string) -> color {
+        kind == "fact" ? #5B8DEF : kind == "lesson" ? yellow : kind == "decision" || kind == "review" ? violet
+            : kind == "self" || kind == "brief" ? cherry : kind == "playbook" ? #E07BC7 : kind == "journal" || kind == "weekly" ? #8DB36B
+            : kind == "conversation" || kind == "run" ? #2BB3A3 : kind == "task" || kind == "checkpoint" || kind == "report" ? green
+            : #8E8085
+    }
+
+    public pure function file-type(ext: string) -> color {
+        ext == "rs" ? #DE7A4A : ext == "py" ? #3F7FBF : ext == "js" ? #C9A81F : ext == "ts" ? #3178C6
+            : ext == "json" ? #5E9A6B : ext == "docx" ? #2F6BB8 : ext == "cpp" || ext == "h" ? #5B8DEF
+            : ext == "html" ? #D0663A : ext == "css" ? #A05AB5 : ext == "xlsx" ? #2E8B57 : #8E8085
+    }
+}

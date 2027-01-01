@@ -1,0 +1,433 @@
+// What Rust fills in and what the interface asks for. Rust never touches a component,
+// and components never decide anything: they show this and call back.
+
+import { Tone } from "theme.slint";
+
+export enum RowKind { user, typing, text, card, chips, run, segment }
+
+/// One line inside a card.
+export struct Line {
+    kind: string,       // item, step, agent, note, round or heading
+    mark: string,       // step state or agent initials
+    role: string,
+    title: string,
+    text: string,
+    note: string,
+}
+
+export struct Action {
+    id: string,
+    label: string,
+    icon: string,
+    style: string,      // primary, plain or danger
+    decides: bool,      // answers an approval
+    done: bool,
+}
+
+/// One row of the thread. Every card shares one anatomy, so one struct fits them all.
+export struct Stat { value: string, label: string }
+
+/// `kind` is heading, text, code, rule or row. `level` is 1 for the head of a table.
+export struct NoteBlock { kind: string, level: int, depth: int, quoted: bool, mark: string, plain: string, text: styled-text, cells: [styled-text] }
+
+export struct ThreadRow {
+    id: string,
+    kind: RowKind,
+    indent: bool,       // inside a run
+    joined: bool,       // the next row belongs to the same run
+    stats: [Stat],
+    run: string,
+    who: string,
+    role: string,
+    short: string,
+    icon: string,
+    title: string,
+    tag: string,
+    tag-tone: Tone,
+    note: string,
+    edge: Tone,
+    washed: bool,
+    lead: string,
+    path: string,
+    quote: string,
+    text: string,
+    blocks: [NoteBlock], // the text of an answer, formatted
+    boxed: string,
+    boxed-mono: bool,
+    lines: [Line],
+    actions: [Action],
+    challenge: bool,
+    undo: bool,
+    result: string,
+    result-icon: string,
+    result-tone: Tone,
+    open: bool,
+    done: int,
+    total: int,
+}
+
+export struct AgentRow {
+    id: string,
+    name: string,
+    role: string,       // key, for the colour
+    short: string,
+    subtitle: string,
+    state: string,      // key: working, waiting, idle, ...
+    state-label: string,
+    tone: Tone,
+    task: string,
+    progress: float,
+    bar: Tone,
+    elapsed: string,
+    tokens: string,
+    lock: string,
+    looping: bool,
+    log: string,
+    works: bool,        // can be paused or stopped
+    model: string,      // what the user chose for it, or nothing
+}
+
+export struct FileRow {
+    path: string,
+    name: string,
+    folder: string,
+    ext: string,
+    state: string,
+    state-label: string,
+    tone: Tone,
+    zone: Tone,
+    zone-label: string,
+    detail: string,
+}
+
+export struct TimelineRow { time: string, role: string, text: string }
+export struct TextRow { id: string, text: string, note: string, tone: Tone }
+export struct Folder { name: string, path: string }
+
+export struct VaultRow { path: string, name: string, kind: string, depth: int, folder: bool, open: bool, notes: int }
+export struct VaultHit { path: string, title: string, summary: string, kind: string }
+/// What connecting the chosen folder would do.
+export struct VaultSetup { checked: bool, error: string, folder: string, taken: bool, known: bool, obsidian: bool, creates: [string] }
+export struct NoteShown { path: string, title: string, kind: string, status: string, summary: string, proposal: string, tags: [string], chips: [string] }
+
+/// `source` says which rule counts.
+export struct ZoneRow { path: string, name: string, zone: string, source: string, depth: int, open: bool, own: bool, always: bool }
+export struct ZoneSeen { path: string, zone: string, source: string, own: bool, always: bool, sensitive: bool, secrets: bool }
+export struct ZonePolicy { trash: bool, yellow-reads: bool, red-read-only: bool, lasts: string }
+export struct ZoneItem { id: string, text: string, note: string }
+
+export struct Toast { id: int, text: string, tone: Tone }
+export struct Model { id: string, label: string, levels: string }
+export struct Found { id: string, icon: string, label: string, note: string }
+
+export struct InboxRow {
+    id: string,
+    kind: string,
+    tone: Tone,
+    title: string,
+    why: string,
+    status: string,     // proposed, quarantined, accepted or rejected
+    reason: string,
+}
+
+/// One thing on the Launch page.
+export struct LaunchTile {
+    id: string,
+    kind: string,
+    icon: string,
+    name: string,
+    target: string,
+    keys: string,
+    global: bool,
+    error: string,
+}
+export struct LaunchGroup { kind: string, title: string, note: string, tiles: [LaunchTile] }
+/// Something a workspace can open. `place` counts from 1; 0 means it is not part of it.
+export struct Pick { id: string, icon: string, name: string, place: int }
+export struct Keybind { action: string, name: string, keys: string, global: bool, changed: bool, error: string }
+/// What to ask before something that matters.
+export struct Question { title: string, body: string, confirm: string, danger: bool }
+
+/// `steps` has one line for each step.
+export struct PlaybookRow { id: string, title: string, note: string, proposed: bool, problem: string, steps: string }
+export struct ProfileRow { id: string, kind: string, text: string, note: string }
+/// `head` is the first of its group. `share` is in percent.
+export struct BarRow { group: string, head: bool, text: string, note: string, share: int }
+export struct JobRow { id: string, name: string, when: string, next: string, last: string, runs-as: string, on: bool, own: bool }
+
+/// One line on a settings page. `kind` is head, info, switch, field, secret, button, danger,
+/// profile or class.
+export struct SheetRow { page: string, kind: string, id: string, name: string, note: string, value: string, on: bool }
+/// Another company's agent, and one session of it.
+export struct OtherRow { id: string, label: string, company: string, status: string, tone: Tone, install: string, terms: string, program: string, on: bool, control: bool }
+export struct OtherTalk { id: string, agent: string, label: string, project: string, task: string, state: string, last: string, tokens: string, ours: bool, go-on: bool }
+
+/// `text` says what the section will hold while its phase is not built yet.
+export struct SettingsSection { id: string, label: string, text: string }
+
+export enum OrbPlace { home, behind, gone }
+
+/// The orb's pictures in this window. Two lie on each other, so one can fade into the next.
+export global OrbPicture {
+    in property <image> picture;
+    in property <image> back;
+    /// Which one shows.
+    in-out property <bool> front: true;
+}
+
+export global Ui {
+    // Window
+    in-out property <string> page: "home";
+    in property <string> page-title: "Home";
+    in-out property <bool> sidebar-open;
+    in property <string> version;
+    in-out property <bool> short-window;     // 820 px high or less
+    in-out property <bool> wide: true;       // 1280 px or more
+    in-out property <bool> narrow;           // below 1000 px
+    in property <[SettingsSection]> settings-sections;
+    in-out property <string> theme-choice: "dark";
+
+    // Presence and status
+    in property <string> assistant: "Crafter";
+    in property <string> caption: "Ready. Nothing running.";
+    in property <string> phase: "idle";
+    in property <Tone> phase-tone;
+    in property <bool> halted;
+    in property <bool> private;
+    in property <int> waiting;
+    in property <int> inbox-badge;
+    in property <int> schedule-badge;
+    in property <string> runtime: "Claude Code";
+    in property <Tone> runtime-tone;
+    in property <string> runtime-lock;
+    in property <string> health;
+
+    // Orb
+    in property <OrbPlace> orb-place;
+    /// Width of the orb on the screen, in real pixels.
+    in-out property <float> orb-size: 420;
+    in-out property <float> orb-behind: 16;
+    in-out property <string> orb-tier: "auto";
+    in property <string> orb-actual: "lite";
+    in property <string> orb-frame-time;
+
+    // Chat
+    in property <[ThreadRow]> thread;
+    in-out property <string> target: "herald";
+    in-out property <string> draft;
+    in property <bool> run-active;
+    in property <[Model]> models;
+    in property <string> route: "claude";
+    in property <string> hive-model;           // what the hive and Herald use, for the settings
+    in property <string> herald-model;
+    in property <string> model;
+    in property <string> effort;
+    in property <[Segment]> efforts;
+    in property <string> model-note;
+    in property <bool> model-note-warns;
+    in property <string> project;
+    in property <string> project-path;
+    in-out property <int> composer-asked;      // counts up when the message box should get the focus
+    in-out property <int> thread-end;         // counts up when the thread should follow
+
+    // Hive
+    in property <[AgentRow]> agents;
+    in property <string> herald-state: "ready";
+    in property <string> run-title;
+    in property <string> run-note;
+    in property <[Line]> plan;
+    in property <[TimelineRow]> timeline;
+    in property <[FileRow]> files;
+    in property <[int]> file-counts;
+    in-out property <string> file-filter: "all";
+    in-out property <string> file-query;
+    in property <int> files-tracked;
+    in property <[TextRow]> vault-writes;
+
+    // Home
+    in property <[string]> brief;
+    in property <string> brief-note;
+    in property <[TextRow]> waits;
+    in property <[AgentRow]> working;
+    in property <[TextRow]> coming-up;
+    in property <[string]> yesterday;
+    in property <[Folder]> recents;
+    in property <int> proposals;
+    in property <int> captures;
+
+    // Lists of the pages that fill in later phases
+    in property <[InboxRow]> inbox;
+    in property <[TextRow]> capture-rows;
+    in property <[PlaybookRow]> playbooks;
+    in property <[JobRow]> jobs;
+    in property <[TextRow]> reminders;
+    in property <[ProfileRow]> profile;
+    in property <[TextRow]> learned;
+    in property <[BarRow]> insights;
+    in property <[BarRow]> today;
+    in property <[TextRow]> journal-days;
+    in property <bool> journal-paused;
+    in property <string> play-id;              // the playbook whose form is open
+    in property <[TextRow]> play-params;
+
+    // Settings, connections and other agents
+    in property <[SheetRow]> sheet;
+    in property <[OtherRow]> others;
+    in property <[OtherTalk]> other-talks;
+    in-out property <string> other-setup;      // the agent that is being set up
+    in-out property <int> other-step;
+    in-out property <string> other-command;
+    in property <bool> hand-busy;
+
+    // Zones
+    in property <bool> zone-problem;
+    in property <[ZoneRow]> zone-rows;
+    in property <ZoneSeen> zone-seen;
+    in property <ZoneSeen> zone-tested;
+    in property <ZonePolicy> zone-policy;
+    in property <[Segment]> zone-lasts;
+    in property <[ZoneItem]> zone-grants;
+    in property <[ZoneItem]> zone-remembered;
+    in property <string> zone-rules;           // as they are saved
+
+    // Vault
+    in-out property <bool> vault-connected;
+    in property <string> vault-folder;
+    in property <string> vault-subtree: "Hive";
+    in property <int> vault-notes;
+    in property <bool> vault-indexing;
+    in property <string> vault-problem;
+    in-out property <string> vault-path;       // typed by the user
+    in-out property <VaultSetup> vault-setup;
+    in property <[VaultRow]> vault-rows;
+    in property <bool> vault-searching;
+    in property <[VaultHit]> vault-hits;
+    in property <string> vault-timing;
+    in property <NoteShown> note;
+    in property <[NoteBlock]> note-blocks;
+
+    // Launch
+    in property <[LaunchGroup]> launch;
+    in-out property <bool> form-open;
+    in property <string> form-id;              // empty for a new item
+    in-out property <string> form-kind: "app";
+    in-out property <string> form-name;
+    in-out property <string> form-target;
+    in-out property <string> form-folder;
+    in-out property <bool> form-ask;
+    in property <[Pick]> form-picks;
+
+    // Shortcuts
+    in property <[Keybind]> keybinds;
+    in property <string> search-keys: "Ctrl K";
+    /// The action or Launch item that gets the next keys pressed.
+    in-out property <string> recording;
+
+    // The small windows
+    in-out property <bool> floating-orb;
+    in-out property <int> floating-size: 88;
+    in-out property <bool> floating-hides: true;
+    in-out property <bool> tray;
+    in-out property <bool> keep-running;
+
+    // Overlays
+    in property <[Toast]> toasts;
+    in-out property <bool> confirm-open;
+    in property <Question> question;
+    in-out property <bool> palette-open;
+    in property <[Found]> found;
+    in property <[Found]> slash;
+
+    callback go(page: string);
+    callback add-fact(section: string, text: string);
+    callback prepare-play(id: string);         // empty closes the form
+    callback set-param(name: string, value: string);
+    callback play(id: string);
+    callback sheet-do(id: string, value: string);
+    callback add-connection(name: string, target: string, key: string);
+    callback set-up-other(id: string, control: bool, command: string);
+    callback test-other(id: string);
+    callback turn-off-other(id: string);
+    callback go-on-other(agent: string, session: string, text: string);
+    callback open-page(address: string);
+    callback stop-hand;
+    callback remind(text: string);
+    callback add-job(ask: string, at: string, days: string);
+    callback pause-journal(on: bool);
+    callback toggle-zone-folder(path: string);
+    callback see-zone(path: string);
+    callback set-zone(path: string, zone: string);
+    callback remove-zone(path: string);
+    callback set-zone-policy(name: string, on: bool);
+    callback set-grant-lasts(id: string);
+    callback revoke-grant(id: string);
+    callback forget-decision(id: string);
+    callback test-path(path: string);
+    callback repair-zones;
+    callback toggle-folder(path: string);
+    callback open-note(name: string);          // a path, or what a wikilink says
+    callback follow-link(number: string);
+    callback search-notes(text: string);
+    callback check-vault;
+    callback browse-vault;
+    callback connect-vault;
+    callback change-vault;
+    callback rebuild-index;
+    callback send(text: string, target: string);
+    callback decide(message: string, decision: string);
+    callback challenge(message: string, text: string);
+    callback act(message: string, action: string);
+    callback follow-answer(message: string, number: string);
+    callback toggle-run(run: string);
+    callback open-waiting(message: string);
+    callback set-target(target: string);
+    callback typing(text: string);
+    callback set-model(model: string);
+    callback set-effort(effort: string);
+    callback filter-files;
+    callback ask-to-stop;
+    callback confirmed;
+    callback resume;
+    callback control-agent(id: string, action: string);
+    callback set-agent-model(id: string, model: string);
+    callback check-model(id: string);
+    callback set-route(route: string);
+    callback search(text: string);
+    callback run-found(id: string);
+    callback window-changed(minimized: bool);
+    callback toggle-theme;
+    callback theme-changed;
+    /// True if these keys are a shortcut and need no other answer.
+    callback keys-pressed(text: string, control: bool, alt: bool, shift: bool) -> bool;
+    /// Whether `wanted` is somewhere in the text, whatever the case.
+    pure callback fits(text: string, wanted: string) -> bool;
+    callback record(owner: string);
+    callback set-global(owner: string, global: bool);
+    callback clear-keys(owner: string);
+    callback reset-keys(action: string);       // empty resets all
+    callback open-folder;                      // asks which
+    callback open-recent(path: string);
+    callback run-item(id: string);
+    callback reveal-item(id: string);
+    callback edit-item(id: string);            // empty starts a new one
+    callback copy-item(id: string);
+    callback remove-item(id: string);
+    callback toggle-pick(id: string);
+    callback browse;
+    callback save-item;
+    callback set-floating-orb(on: bool);
+    callback set-floating-size(size: int);
+    callback set-floating-hides(on: bool);
+    callback set-tray(on: bool);
+    callback set-keep-running(on: bool);
+    callback set-theme(theme: string);
+    callback set-accent(accent: string);
+    callback toggle-sidebar;
+    callback set-orb-tier(tier: string);
+    callback orb-resized();
+    callback set-orb-behind(percent: float);
+    callback set-reduced-motion(on: bool);
+    callback notify(text: string);
+}
+
+import { Segment } from "components/controls.slint";

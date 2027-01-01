@@ -1,0 +1,199 @@
+import { Theme, Tone } from "../theme.slint";
+import { Ui, LaunchTile, LaunchGroup } from "../state.slint";
+import { Icon, IconBtn, Btn, ButtonStyle, Clickable, Field, Segmented, SwitchControl, KeysButton } from "../components/controls.slint";
+import { Card, EmptyState, PageHeader } from "../components/blocks.slint";
+import { ScrollView } from "std-widgets.slint";
+
+component Tile inherits Rectangle {
+    in property <LaunchTile> item;
+    private property <bool> workspace: root.item.kind == "workspace";
+    height: 92px;
+    border-radius: 12px;
+    background: Theme.panel;
+    ContextMenuArea {
+        Menu {
+            MenuItem { title: "Open"; activated => { Ui.run-item(root.item.id); } }
+            if root.item.kind == "folder" || root.item.kind == "file" || root.item.kind == "app": MenuItem { title: "Show in File Explorer"; activated => { Ui.reveal-item(root.item.id); } }
+            MenuSeparator { }
+            MenuItem { title: "Edit"; activated => { Ui.edit-item(root.item.id); } }
+            MenuItem { title: "Duplicate"; activated => { Ui.copy-item(root.item.id); } }
+            if root.item.keys != "": MenuItem { title: "Works anywhere in Windows"; checkable: true; checked: root.item.global; activated => { Ui.set-global(root.item.id, !root.item.global); } }
+            if root.item.keys != "": MenuItem { title: "Remove the shortcut"; activated => { Ui.clear-keys(root.item.id); } }
+            MenuSeparator { }
+            MenuItem { title: "Remove"; activated => { Ui.remove-item(root.item.id); } }
+        }
+        if root.workspace: Rectangle { border-radius: 12px; background: Theme.wine-soft; }
+        Rectangle {
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: open.hovered ? Theme.cherry : Theme.line;
+            animate border-color { duration: Theme.hover; }
+        }
+        open := Clickable {
+            x: 0;
+            y: 0;
+            width: root.width;
+            height: 54px;
+            ring-radius: 12px;
+            label: "Open " + root.item.name;
+            clicked => { Ui.run-item(root.item.id); }
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                padding-top: 12px;
+                spacing: 12px;
+                VerticalLayout { horizontal-stretch: 0; width: 18px; alignment: center; Icon { name: root.item.icon; colorize: Theme.cherry-text; } }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Text { text: root.item.name; color: Theme.text; font-weight: 700; overflow: elide; }
+                    Text { text: root.item.target; color: Theme.muted; font-size: 12px; overflow: elide; }
+                }
+            }
+        }
+        HorizontalLayout {
+            y: 56px;
+            height: 30px;
+            padding-left: 44px;
+            padding-right: 6px;
+            spacing: 8px;
+            VerticalLayout {
+                alignment: center;
+                KeysButton { owner: root.item.id; name: "Shortcut of " + root.item.name; keys: root.item.keys; recording: Ui.recording == root.item.id; clicked => { Ui.record(root.item.id); } }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.item.error != "" ? root.item.error : root.item.global ? "Anywhere" : "";
+                color: root.item.error != "" ? Theme.red : Theme.faint;
+                font-size: Theme.tiny;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+            IconBtn { width: 30px; height: 30px; icon: "x"; icon-size: 13px; label: "Remove " + root.item.name; clicked => { Ui.remove-item(root.item.id); } }
+        }
+    }
+}
+
+component Group inherits VerticalLayout {
+    in property <LaunchGroup> group;
+    in property <length> room;
+    private property <int> columns: max(1, floor((root.room + 12px) / 282px));
+    private property <length> tile: (root.room - 12px * (root.columns - 1)) / root.columns;
+    padding-bottom: 14px;
+    HorizontalLayout {
+        height: 28px;
+        spacing: 6px;
+        alignment: start;
+        Text { text: root.group.title.to-uppercase(); color: Theme.faint; font-size: Theme.tiny; font-weight: 600; letter-spacing: 0.88px; vertical-alignment: center; }
+        if root.group.note != "": Text { text: "· " + root.group.note; color: Theme.faint; font-size: Theme.tiny; vertical-alignment: center; }
+    }
+    Rectangle {
+        height: ceil(root.group.tiles.length / root.columns) * 104px - 12px;
+        for item[index] in root.group.tiles: Tile {
+            x: mod(index, root.columns) * (root.tile + 12px);
+            y: floor(index / root.columns) * 104px;
+            width: root.tile;
+            item: item;
+        }
+    }
+}
+
+component Picks inherits Rectangle {
+    private property <int> columns: max(1, floor(self.width / 220px));
+    private property <length> cell: self.width / root.columns;
+    height: ceil(Ui.form-picks.length / root.columns) * 38px;
+    for pick[index] in Ui.form-picks: choice := Clickable {
+        x: mod(index, root.columns) * root.cell;
+        y: floor(index / root.columns) * 38px;
+        width: root.cell - 8px;
+        height: 32px;
+        ring-radius: 8px;
+        label: pick.place > 0 ? pick.name + ", number " + pick.place : pick.name;
+        accessible-checkable: true;
+        accessible-checked: pick.place > 0;
+        clicked => { Ui.toggle-pick(pick.id); }
+        Rectangle {
+            border-radius: 8px;
+            border-width: 1px;
+            border-color: pick.place > 0 ? Theme.cherry : choice.hovered ? Theme.faint : Theme.line2;
+            background: pick.place > 0 ? Theme.wine-soft : Theme.panel2;
+        }
+        HorizontalLayout {
+            padding-left: 10px;
+            padding-right: 10px;
+            spacing: 8px;
+            VerticalLayout { alignment: center; Icon { name: pick.icon; size: 14px; } }
+            Text { horizontal-stretch: 1; text: pick.name; color: Theme.text; overflow: elide; vertical-alignment: center; }
+            if pick.place > 0: Text { text: pick.place; color: Theme.cherry-text; font-weight: 700; vertical-alignment: center; }
+        }
+    }
+}
+
+component Form inherits Card {
+    private property <bool> has-file: Ui.form-kind == "app" || Ui.form-kind == "folder" || Ui.form-kind == "file";
+    init => { name.focus(); }
+    VerticalLayout {
+        spacing: 12px;
+        Text { text: Ui.form-id == "" ? "Add to Launch" : "Edit " + Ui.form-name; color: Theme.text; font-weight: 600; overflow: elide; }
+        HorizontalLayout {
+            alignment: start;
+            Segmented {
+                label: "Type";
+                current: Ui.form-kind;
+                items: [{ id: "app", label: "App" }, { id: "folder", label: "Folder" }, { id: "file", label: "File" }, { id: "website", label: "Website" }, { id: "command", label: "Command" }, { id: "workspace", label: "Workspace" }];
+                chosen(id) => { Ui.form-kind = id; }
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            name := Field { horizontal-stretch: 1; label: "Name"; placeholder: "Name"; text <=> Ui.form-name; accepted => { Ui.save-item(); } }
+            if Ui.form-kind != "workspace": Field {
+                horizontal-stretch: 2;
+                label: "Target";
+                placeholder: Ui.form-kind == "website" ? "https://" : Ui.form-kind == "command" ? "Program and its words, such as npm run dev" : Ui.form-kind == "app" ? "Program" : Ui.form-kind == "file" ? "File" : "Folder";
+                text <=> Ui.form-target;
+                accepted => { Ui.save-item(); }
+            }
+            if root.has-file: Btn { text: "Browse"; clicked => { Ui.browse(); } }
+        }
+        if Ui.form-kind == "command": HorizontalLayout {
+            spacing: 10px;
+            Field { horizontal-stretch: 1; label: "Folder it runs in"; placeholder: "Folder it runs in. Empty: the project folder"; text <=> Ui.form-folder; }
+            Btn { text: "Browse"; clicked => { Ui.browse(); } }
+            Text { text: "Ask before running"; color: Theme.text; vertical-alignment: center; }
+            VerticalLayout { alignment: center; SwitchControl { label: "Ask before running"; on: Ui.form-ask; clicked => { Ui.form-ask = !Ui.form-ask; } } }
+        }
+        if Ui.form-kind == "workspace": VerticalLayout {
+            spacing: 8px;
+            Text { text: Ui.form-picks.length == 0 ? "Add apps, folders or websites first. A workspace opens several of them." : "Choose what it opens, in the order you want."; color: Theme.muted; wrap: word-wrap; }
+            Picks { }
+        }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            Btn { text: "Cancel"; clicked => { Ui.form-open = false; } }
+            Btn { text: "Save"; style: ButtonStyle.primary; clicked => { Ui.save-item(); } }
+        }
+    }
+}
+
+export component LaunchPage inherits ScrollView {
+    content-width: self.visible-width;
+    content-height: max(self.visible-height, body.preferred-height);
+    private property <length> room: self.visible-width - 2 * body.padding-left;
+    body := VerticalLayout {
+        width: root.visible-width;
+        height: root.content-height;
+        padding: Ui.wide ? 24px : 16px;
+        PageHeader {
+            title: "Launch";
+            subtitle: "Open your stuff from here, or with a shortcut.";
+            Btn { text: "Open a folder"; icon: "folder"; clicked => { Ui.open-folder(); } }
+            Btn { text: "Add"; icon: "plus"; style: ButtonStyle.primary; clicked => { Ui.edit-item(""); } }
+        }
+        if Ui.form-open: VerticalLayout { padding-bottom: 18px; Form { } }
+        if Ui.launch.length == 0 && !Ui.form-open: EmptyState { vertical-stretch: 1; icon: "rocket"; text: "Nothing added yet. Folders, apps and workspaces you add will appear as tiles."; }
+        for group in Ui.launch: Group { group: group; room: root.width - (Ui.wide ? 48px : 32px); }
+        Rectangle { vertical-stretch: Ui.launch.length == 0 && !Ui.form-open ? 0 : 1; }
+    }
+}

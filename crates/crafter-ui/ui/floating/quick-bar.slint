@@ -1,0 +1,128 @@
+import { Theme, Tone } from "../theme.slint";
+import { Ui, Found } from "../state.slint";
+import { Icon, Btn, Field } from "../components/controls.slint";
+import { FoundList } from "../shell/overlays.slint";
+
+/// One line from anywhere: talk to Herald, capture a note, run a command, open something.
+export component QuickBarWindow inherits Window {
+    in property <[Found]> found;
+    in property <string> reply;
+    in property <bool> waiting;
+    /// A line from Crafter itself, such as why something was refused.
+    in property <string> notice;
+    private property <length> wanted: 12px + 44px + (list.visible ? list.height + 5px : 0px) + (answer.visible ? answer.preferred-height + 5px : 0px);
+    in-out property <int> current: -1;
+    callback edited(text: string);
+    callback send(text: string, target: string);
+    callback picked(id: string);
+    callback open-chat;
+    callback closed;
+
+    title: "Crafter quick bar";
+    icon: @image-url("../app-icon.svg");
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: Theme.font;
+    default-font-size: Theme.body;
+    // The shadow needs space around the bar.
+    width: 560px + 2 * 24px;
+    height: root.wanted + 2 * 24px;
+
+    public function begin() {
+        input.text = "";
+        root.current = -1;
+        input.focus();
+    }
+    public pure function line() -> string { return input.text; }
+
+    keys := FocusScope {
+        focus-on-tab-navigation: false;
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape) { root.closed(); return accept; }
+            if (event.text == Key.DownArrow) { root.current = min(root.current + 1, root.found.length - 1); return accept; }
+            if (event.text == Key.UpArrow) { root.current = max(root.current - 1, 0); return accept; }
+            if (event.text == Key.Return) {
+                if (event.modifiers.alt) { root.send(input.text, "inbox"); }
+                else if (event.modifiers.control) { root.send(input.text, "hive"); }
+                else if (root.current >= 0 && root.current < root.found.length) { root.picked(root.found[root.current].id); }
+                else { root.send(input.text, "herald"); }
+                return accept;
+            }
+            reject
+        }
+        sheet := Rectangle {
+            x: 24px;
+            y: 24px;
+            width: 560px;
+            height: root.wanted;
+            background: Theme.panel;
+            border-radius: 16px;
+            border-width: 1px;
+            border-color: Theme.line2;
+            drop-shadow-blur: 22px;
+            drop-shadow-offset-y: 4px;
+            drop-shadow-color: Theme.shadow;
+            accessible-role: groupbox;
+            accessible-label: "Quick bar";
+            VerticalLayout {
+                padding: 6px;
+                alignment: start;
+                HorizontalLayout {
+                    height: 44px;
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    spacing: 10px;
+                    VerticalLayout { alignment: center; Icon { name: "spark"; size: 18px; colorize: Theme.cherry-text; } }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        input := Field {
+                            bare: true;
+                            height: 40px;
+                            text-size: 15px;
+                            label: "Quick bar";
+                            placeholder: "Ask, capture a note, or type / for commands";
+                            edited(text) => { root.edited(text); }
+                        }
+                    }
+                }
+                list := FoundList {
+                    visible: root.found.length > 0;
+                    height: self.visible ? self.preferred-height : 0px;
+                    items: root.found;
+                    current: root.current;
+                    picked(id) => { root.picked(id); }
+                }
+                answer := VerticalLayout {
+                    visible: root.reply != "" || root.waiting || root.notice != "";
+                    height: self.visible ? self.preferred-height : 0px;
+                    Rectangle { height: 1px; background: Theme.line; }
+                    VerticalLayout {
+                        padding: 10px;
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        spacing: 10px;
+                        Rectangle {
+                            height: min(words.preferred-height, 190px);
+                            clip: true;
+                            // The end of a long answer matters while it is being written.
+                            words := Text {
+                                y: min(0px, parent.height - self.height);
+                                width: 100%;
+                                height: self.preferred-height;
+                                text: root.notice != "" ? root.notice : root.reply != "" ? root.reply : "Thinking…";
+                                color: root.notice == "" && root.reply == "" ? Theme.faint : Theme.text;
+                                wrap: word-wrap;
+                            }
+                        }
+                        if root.notice == "": HorizontalLayout {
+                            alignment: end;
+                            Btn { text: "Open in Chat"; icon: "chat"; small: true; clicked => { root.open-chat(); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

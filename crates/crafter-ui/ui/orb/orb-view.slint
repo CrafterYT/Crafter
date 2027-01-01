@@ -1,0 +1,37 @@
+import { Theme } from "../theme.slint";
+import { Ui, OrbPlace } from "../state.slint";
+import { OrbImage } from "orb-image.slint";
+
+/// Shows the picture Rust draws and moves it between Home and the back of the chat.
+export component OrbView inherits Rectangle {
+    private property <length> base: root.height + 52px <= 820px ? 420px : 520px;
+    private property <float> goal: Ui.orb-place == OrbPlace.home ? 1 : Ui.orb-place == OrbPlace.behind ? 1.45 : 0.6;
+    private property <float> grow: root.goal;
+    animate grow { duration: Theme.orb-move; easing: cubic-bezier(0.2, 0.7, 0.2, 1); }
+    private property <float> shown: Ui.orb-place == OrbPlace.home ? 1
+        : Ui.orb-place == OrbPlace.behind ? Ui.orb-behind / 100 * (Theme.dark ? 1 : 0.75) : 0;
+    animate shown { duration: Theme.orb-move; easing: cubic-bezier(0.2, 0.7, 0.2, 1); }
+    private property <length> size: root.base * root.grow;
+    // On other pages the last size stays, so coming back needs no new pictures.
+    private property <float> pixels: root.base * (Ui.orb-place == OrbPlace.behind ? 1.45 : 1) / 1phx;
+    changed pixels => { root.report(); }
+    init => { root.report(); }
+    function report() {
+        Ui.orb-size = root.pixels;
+        Ui.orb-resized();
+    }
+    accessible-role: image;
+    accessible-label: Ui.caption;
+    clip: true;
+    stage := Rectangle {
+        width: root.size;
+        height: root.size;
+        x: (root.width - self.width) / 2;
+        y: Ui.orb-place == OrbPlace.home ? 8px
+            : Ui.orb-place == OrbPlace.behind ? root.height / 2 - self.height * 0.55 : root.base * -0.1;
+        visible: root.shown > 0;
+        animate y { duration: Theme.orb-move; easing: cubic-bezier(0.2, 0.7, 0.2, 1); }
+        if !Theme.dark: Rectangle { border-radius: self.width / 2; background: Theme.lens; opacity: root.shown; }
+        OrbImage { shown: root.shown; }
+    }
+}

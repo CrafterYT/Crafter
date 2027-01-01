@@ -1,0 +1,36 @@
+# Licence, advisory and dependency policy, run by scripts/check.ps1.
+
+[graph]
+targets = ["x86_64-pc-windows-msvc"]
+
+[advisories]
+yanked = "deny"
+
+[licenses]
+allow = [
+    "MIT", "Apache-2.0", "Unicode-3.0", "Zlib", "ISC", "BSL-1.0", "BSD-2-Clause", "BSD-3-Clause",
+    # Slint offers this licence for desktop programs. It asks for a credit, which is in
+    # Settings, About.
+    "LicenseRef-Slint-Royalty-free-2.0",
+]
+private = { ignore = true }
+# Pulled in by `directories`. MPL-2.0 covers only its own files, which Crafter does not change.
+# `notify` is in the public domain (CC0-1.0).
+exceptions = [
+    { crate = "option-ext", allow = ["MPL-2.0"] },
+    { crate = "notify", allow = ["CC0-1.0"] },
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+# Build spec, sections 5.3 and 34: no web framework, HTTP client, ORM or second async runtime.
+deny = [
+    "async-std", "smol", "hyper", "axum", "actix-web", "warp", "rocket", "tiny_http",
+    "reqwest", "ureq", "curl", "diesel", "sqlx", "sea-orm", "tauri", "wry",
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

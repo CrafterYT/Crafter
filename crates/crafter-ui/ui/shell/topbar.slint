@@ -1,0 +1,119 @@
+import { Theme, Tone } from "../theme.slint";
+import { Ui } from "../state.slint";
+import { Icon, IconBtn, Btn, ButtonStyle, Clickable, Dot } from "../components/controls.slint";
+
+component Pill inherits Clickable {
+    in property <string> text;
+    in property <string> faint-text;
+    in property <Tone> dot;
+    in property <bool> no-dot;
+    in property <bool> warn;
+    label: root.text + root.faint-text;
+    ring-radius: 15px;
+    height: 30px;
+    max-width: 300px;
+    horizontal-stretch: 0;
+    Rectangle {
+        border-radius: 15px;
+        border-width: root.warn ? 0px : 1px;
+        border-color: root.hovered ? Theme.line2 : Theme.line;
+        background: root.warn ? Theme.yellow-soft : Theme.panel;
+    }
+    HorizontalLayout {
+        padding-left: 11px;
+        padding-right: 11px;
+        spacing: 7px;
+        if !root.no-dot: VerticalLayout { alignment: center; Dot { tone: root.dot; halo: root.dot == Tone.cherry; } }
+        Text {
+            text: root.text;
+            color: root.warn ? Theme.yellow : Theme.text;
+            font-size: Theme.small;
+            font-weight: root.warn ? 600 : 400;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        if root.faint-text != "": Text { text: root.faint-text; color: Theme.faint; font-size: Theme.small; vertical-alignment: center; }
+    }
+}
+
+export component TopBar inherits Rectangle {
+    in property <string> title;
+    in property <string> crumb;
+    callback stop-asked;
+    height: 52px;
+    background: Theme.bg;
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 16px;
+        spacing: 10px;
+        Text { text: root.title; color: Theme.text; font-family: Theme.display; font-size: 17px; font-weight: 600; vertical-alignment: center; accessible-role: AccessibleRole.text; }
+        if Ui.wide && root.crumb != "": Text { text: root.crumb; color: Theme.faint; font-size: Theme.small; vertical-alignment: center; overflow: elide; max-width: 280px; }
+        Rectangle { horizontal-stretch: 1; }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            HorizontalLayout {
+                alignment: end;
+                spacing: 10px;
+                if !Ui.narrow: search := Clickable {
+                    label: "Search or run a command";
+                    width: Ui.wide ? 260px : 180px;
+                    height: 34px;
+                    clicked => { Ui.palette-open = true; }
+                    Rectangle { border-radius: 10px; border-width: 1px; border-color: search.hovered ? Theme.line2 : Theme.line; background: Theme.panel; }
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 8px;
+                        VerticalLayout { alignment: center; Icon { name: "search"; size: 15px; colorize: Theme.faint; } }
+                        Text { text: "Search or run a command"; color: Theme.faint; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                border-width: 1px; border-color: Theme.line2; border-radius: 5px; height: 19px;
+                                HorizontalLayout { padding-left: 5px; padding-right: 5px; Text { text: Ui.search-keys; color: Theme.faint; font-size: 11px; vertical-alignment: center; } }
+                            }
+                        }
+                    }
+                }
+                VerticalLayout { alignment: center; Pill { text: Ui.caption; dot: Ui.phase-tone; clicked => { Ui.go(Ui.phase == "speaking" ? "chat" : "hive"); } } }
+                if Ui.waiting > 0: VerticalLayout { alignment: center; Pill { text: Ui.waiting + " waiting for you"; warn: true; no-dot: true; clicked => { Ui.open-waiting(""); } } }
+                if !Ui.narrow: VerticalLayout { alignment: center; Pill { text: Ui.runtime; faint-text: Ui.runtime-lock; dot: Ui.runtime-tone; clicked => { Ui.go("settings"); } } }
+                if Ui.private: Rectangle {
+                    border-radius: 15px; border-width: 1px; border-color: Theme.wine-line; background: Theme.wine-soft; height: 30px;
+                    HorizontalLayout { padding-left: 11px; padding-right: 11px; Text { text: "Private"; color: Theme.text; font-size: Theme.small; vertical-alignment: center; } }
+                }
+                IconBtn { label: "Switch theme"; icon: Theme.dark ? "sun" : "moon"; clicked => { Ui.toggle-theme(); } }
+                VerticalLayout {
+                    alignment: center;
+                    Btn {
+                        text: Ui.halted ? "Resume" : "Stop all";
+                        icon: Ui.halted ? "play" : "stop";
+                        style: Ui.halted ? ButtonStyle.go : ButtonStyle.danger;
+                        clicked => { if (Ui.halted) { Ui.resume(); } else { root.stop-asked(); } }
+                    }
+                }
+            }
+        }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+}
+
+export component Banner inherits Rectangle {
+    in property <string> text;
+    in property <string> action;
+    callback acted;
+    height: 46px;
+    background: Theme.red-soft;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    HorizontalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        spacing: 10px;
+        VerticalLayout { alignment: center; Icon { name: "alert"; colorize: Theme.red; } }
+        Text { text: root.text; color: Theme.red; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+        if root.action != "": VerticalLayout { alignment: center; Btn { text: root.action; style: ButtonStyle.go; small: true; clicked => { root.acted(); } } }
+    }
+    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+}

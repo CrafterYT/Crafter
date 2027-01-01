@@ -1,0 +1,166 @@
+import { Theme, Tone } from "../theme.slint";
+import { Ui, Toast, Found } from "../state.slint";
+import { Icon, Btn, ButtonStyle, Field } from "../components/controls.slint";
+
+component Scrim inherits Rectangle {
+    callback dismissed;
+    background: Theme.scrim;
+    TouchArea { clicked => { root.dismissed(); } scroll-event(event) => { accept } }
+    @children
+}
+
+component Sheet inherits Rectangle {
+    background: Theme.panel;
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: Theme.line2;
+    drop-shadow-blur: 50px;
+    drop-shadow-offset-y: 18px;
+    drop-shadow-color: Theme.shadow;
+    TouchArea { }
+    @children
+}
+
+/// Ask before something that matters. Escape cancels.
+export component ConfirmDialog inherits Scrim {
+    in property <string> title;
+    in property <string> body;
+    in property <string> confirm;
+    in property <bool> danger;
+    callback confirmed;
+    callback cancelled;
+    dismissed => { root.cancelled(); }
+    init => { cancel.focus(); }
+    FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        capture-key-pressed(event) => {
+            if (event.text == Key.Escape) { root.cancelled(); return accept; }
+            // The focus stays on the two buttons.
+            if (event.text == Key.Tab || event.text == Key.Backtab || event.text == Key.LeftArrow || event.text == Key.RightArrow) {
+                root.on-cancel = !root.on-cancel;
+                if (root.on-cancel) { cancel.focus(); } else { ok.focus(); }
+                return accept;
+            }
+            reject
+        }
+        Sheet {
+            y: root.height * 0.14;
+            width: 440px;
+            height: content.preferred-height;
+            accessible-role: groupbox;
+            accessible-label: root.title;
+            content := VerticalLayout {
+                padding: 20px;
+                Text { text: root.title; color: Theme.text; font-family: Theme.display; font-size: 16px; font-weight: 600; }
+                Text { text: root.body; color: Theme.muted; wrap: word-wrap; line-height-factor: 1.13; }
+                HorizontalLayout {
+                    padding-top: 16px;
+                    alignment: end;
+                    spacing: 8px;
+                    cancel := Btn { text: "Cancel"; clicked => { root.cancelled(); } }
+                    ok := Btn { text: root.confirm; style: root.danger ? ButtonStyle.danger : ButtonStyle.primary; clicked => { root.confirmed(); } }
+                }
+            }
+        }
+    }
+    private property <bool> on-cancel: true;
+}
+
+export component FoundList inherits Rectangle {
+    in property <[Found]> items;
+    in property <int> current;
+    callback picked(id: string);
+    height: list.preferred-height;
+    accessible-role: AccessibleRole.list;
+    list := VerticalLayout {
+        for item[index] in root.items: row := Rectangle {
+            height: 38px;
+            background: index == root.current || touch.has-hover ? Theme.wine-soft : transparent;
+            accessible-role: list-item;
+            accessible-label: item.label;
+            accessible-item-selected: index == root.current;
+            accessible-action-default => { root.picked(item.id); }
+            touch := TouchArea { mouse-cursor: pointer; clicked => { root.picked(item.id); } }
+            HorizontalLayout {
+                padding-left: 18px;
+                padding-right: 18px;
+                spacing: 10px;
+                VerticalLayout { alignment: center; Icon { name: item.icon; size: 15px; } }
+                Text { text: item.label; color: Theme.text; font-size: 13px; vertical-alignment: center; }
+                Text { text: item.note; color: Theme.faint; font-size: 11px; vertical-alignment: center; horizontal-alignment: right; horizontal-stretch: 1; overflow: elide; }
+            }
+        }
+    }
+}
+
+export component CommandPalette inherits Scrim {
+    private property <int> current;
+    dismissed => { Ui.palette-open = false; }
+    init => { Ui.search(""); query.focus(); }
+    Sheet {
+        y: root.height * 0.14;
+        width: min(600px, root.width - 40px);
+        height: 53px + results.height + (Ui.found.length > 0 ? 6px : 0px);
+        clip: true;
+        accessible-role: groupbox;
+        accessible-label: "Command palette";
+        VerticalLayout {
+            alignment: start;
+            Rectangle {
+                height: 52px;
+                HorizontalLayout {
+                    padding-left: 18px;
+                    padding-right: 18px;
+                    VerticalLayout {
+                        alignment: center;
+                        query := Field {
+                            bare: true;
+                            text-size: 15px;
+                            height: 40px;
+                            label: "Search";
+                            placeholder: "Search pages, or type a /command";
+                            edited(text) => { root.current = 0; Ui.search(text); }
+                            accepted => {
+                                if (root.current < Ui.found.length) { Ui.run-found(Ui.found[root.current].id); }
+                            }
+                            key(event) => {
+                                if (event.text == Key.Escape) { Ui.palette-open = false; return accept; }
+                                if (event.text == Key.DownArrow) { root.current = min(root.current + 1, Ui.found.length - 1); return accept; }
+                                if (event.text == Key.UpArrow) { root.current = max(root.current - 1, 0); return accept; }
+                                reject
+                            }
+                        }
+                    }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.line; }
+            results := FoundList { items: Ui.found; current: root.current; picked(id) => { Ui.run-found(id); } }
+        }
+    }
+}
+
+export component Toasts inherits VerticalLayout {
+    spacing: 8px;
+    alignment: end;
+    for toast in Ui.toasts: HorizontalLayout {
+        alignment: center;
+        Rectangle {
+            background: Theme.panel3;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: toast.tone == Tone.none ? Theme.line2 : Theme.tone(toast.tone);
+            accessible-role: AccessibleRole.text;
+            accessible-label: toast.text;
+            accessible-live-region: polite;
+            HorizontalLayout {
+                padding: 9px;
+                padding-left: 14px;
+                padding-right: 14px;
+                spacing: 8px;
+                if toast.tone != Tone.none: VerticalLayout { alignment: center; Icon { name: toast.tone == Tone.green ? "check" : "alert"; size: 15px; colorize: Theme.tone(toast.tone); } }
+                Text { text: toast.text; color: Theme.text; font-size: 13px; vertical-alignment: center; }
+            }
+        }
+    }
+}

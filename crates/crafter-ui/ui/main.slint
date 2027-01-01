@@ -1,0 +1,158 @@
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Ui, OrbPicture, OrbPlace, RowKind } from "state.slint";
+import { Tone } from "theme.slint";
+import { Sidebar } from "shell/sidebar.slint";
+import { TopBar, Banner } from "shell/topbar.slint";
+import { ConfirmDialog, CommandPalette, Toasts } from "shell/overlays.slint";
+import { OrbView } from "orb/orb-view.slint";
+import { HomePage } from "pages/home.slint";
+import { ChatPage } from "pages/chat.slint";
+import { Term } from "chat/terminal.slint";
+import { HivePage } from "pages/hive.slint";
+import { InboxPage, YouPage, PlaybooksPage, SchedulePage, JournalPage } from "pages/scaffolds.slint";
+import { AgentsPage } from "pages/sheet.slint";
+import { ZonesPage } from "pages/zones.slint";
+import { VaultPage } from "pages/vault.slint";
+import { LaunchPage } from "pages/launch.slint";
+import { FloatingWindow } from "floating/floating-orb.slint";
+import { QuickBarWindow } from "floating/quick-bar.slint";
+import { Tray } from "floating/tray.slint";
+import { SettingsPage } from "pages/settings.slint";
+import { Palette } from "std-widgets.slint";
+
+export { Theme, Ui, Term, OrbPicture, OrbPlace, RowKind, Tone, FloatingWindow, QuickBarWindow, Tray }
+
+/// Shown instead of the main window when Crafter cannot start.
+export component ErrorWindow inherits Window {
+    in property <string> message;
+    title: "Crafter";
+    icon: @image-url("app-icon.svg");
+    background: Theme.bg;
+    default-font-family: Theme.font;
+    default-font-size: Theme.body;
+    preferred-width: 480px;
+    VerticalLayout {
+        padding: 24px;
+        spacing: 10px;
+        Text { text: "Crafter could not start"; color: Theme.text; font-family: Theme.display; font-size: 18px; font-weight: 600; }
+        Text { text: root.message; color: Theme.muted; wrap: word-wrap; }
+    }
+}
+
+export component MainWindow inherits Window {
+    /// True when Windows asks for less motion: Slint then skips animations, so this
+    /// hour-long one is over at once.
+    private property <float> probe;
+    private property <float> probe-target: 1;
+    animate probe { duration: 3600s; }
+    public function probe-motion() -> bool {
+        root.probe-target = 3 - root.probe-target;
+        root.probe = root.probe-target;
+        return root.probe == root.probe-target;
+    }
+    in property <length> restored-width: 1440px;
+    in property <length> restored-height: 900px;
+    preferred-width: root.restored-width;
+    preferred-height: root.restored-height;
+
+    title: Ui.waiting > 0 ? "(" + Ui.waiting + ") Crafter" : "Crafter";
+    icon: @image-url("app-icon.svg");
+    background: Theme.bg;
+    default-font-family: Theme.font;
+    default-font-size: Theme.body;
+    min-width: 960px;
+    min-height: 600px;
+
+    changed width => { root.measure(); }
+    changed height => { root.measure(); }
+    init => { root.measure(); root.recolour(); keys.focus(); }
+    function measure() {
+        Ui.short-window = root.height <= 820px;
+        Ui.wide = root.width >= 1280px;
+        Ui.narrow = root.width < 1000px;
+    }
+    // With no scheme forced, the palette follows Windows; its text colour tells which one it is.
+    private property <string> choice: Ui.theme-choice;
+    private property <bool> palette-dark: Palette.foreground == #FFFFFF;
+    changed choice => { root.recolour(); }
+    changed palette-dark => { root.recolour(); }
+    function recolour() {
+        Palette.color-scheme = root.choice == "dark" ? ColorScheme.dark : root.choice == "light" ? ColorScheme.light : ColorScheme.unknown;
+        Theme.dark = root.choice == "dark" || (root.choice != "light" && root.palette-dark);
+        Ui.theme-changed();
+    }
+    private property <bool> small: self.minimized;
+    changed small => { Ui.window-changed(root.small); }
+
+    private property <bool> confirm-open: Ui.confirm-open;
+    changed confirm-open => { if (!root.confirm-open) { keys.focus(); } }
+    private property <bool> palette-open: Ui.palette-open;
+    changed palette-open => { if (!root.palette-open) { keys.focus(); } }
+
+    keys := FocusScope {
+        focus-on-tab-navigation: false;
+        // Seen here first, because a text field would use some of them itself.
+        capture-key-pressed(event) => {
+            Ui.keys-pressed(event.text, event.modifiers.control, event.modifiers.alt, event.modifiers.shift) ? accept : reject
+        }
+
+        HorizontalLayout {
+            // The hints keep a finished picture of what stands around the moving orb, so that
+            // its frames do not draw all of that again.
+            Sidebar { cache-rendering-hint: true; open: Ui.sidebar-open && !Ui.narrow; }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                TopBar {
+                    cache-rendering-hint: true;
+                    title: Ui.page-title;
+                    crumb: Ui.page == "hive" ? Ui.run-title : "";
+                    stop-asked => { Ui.ask-to-stop(); }
+                }
+                if Ui.halted: Banner { text: "All agents are halted. Nothing runs until you resume."; action: "Resume"; acted => { Ui.resume(); } }
+                if Ui.hand-busy: Banner { text: "The Hand is using your PC. Ctrl+Alt+Esc stops it from anywhere."; action: "Stop"; acted => { Ui.stop-hand(); } }
+                if Ui.zone-problem: Banner { text: "Permission rules could not be read. Everything is locked until they are fixed."; action: "Use the last good rules"; acted => { Ui.repair-zones(); } }
+                if Ui.health != "": Banner { text: Ui.health; }
+                Rectangle {
+                    vertical-stretch: 1;
+                    clip: true;
+                    OrbView { }
+                    if Ui.page == "home": HomePage {
+                        cache-rendering-hint: true;
+                        width: 100%; height: 100%;
+                        private property <int> asked: Ui.composer-asked;
+                        changed asked => { self.focus-composer(); }
+                    }
+                    if Ui.page == "chat": ChatPage {
+                        width: 100%; height: 100%;
+                        asked: Ui.composer-asked;
+                        stop-asked => { Ui.ask-to-stop(); }
+                    }
+                    if Ui.page == "hive": HivePage { }
+                    if Ui.page == "inbox": InboxPage { width: 100%; height: 100%; }
+                    if Ui.page == "launch": LaunchPage { width: 100%; height: 100%; }
+                    if Ui.page == "agents": AgentsPage { width: 100%; height: 100%; }
+                    if Ui.page == "you": YouPage { width: 100%; height: 100%; }
+                    if Ui.page == "playbooks": PlaybooksPage { width: 100%; height: 100%; }
+                    if Ui.page == "schedule": SchedulePage { width: 100%; height: 100%; }
+                    if Ui.page == "journal": JournalPage { width: 100%; height: 100%; }
+                    if Ui.page == "vault": VaultPage { width: 100%; height: 100%; }
+                    if Ui.page == "zones": ZonesPage { width: 100%; height: 100%; }
+                    if Ui.page == "settings": SettingsPage { }
+                }
+            }
+        }
+        if Ui.confirm-open: ConfirmDialog {
+            width: 100%;
+            height: 100%;
+            title: Ui.question.title;
+            body: Ui.question.body;
+            confirm: Ui.question.confirm;
+            danger: Ui.question.danger;
+            cancelled => { Ui.confirm-open = false; }
+            confirmed => { Ui.confirm-open = false; Ui.confirmed(); }
+        }
+        if Ui.palette-open: CommandPalette { width: 100%; height: 100%; }
+        Toasts { y: parent.height - self.height - 18px; height: self.preferred-height; width: 100%; }
+    }
+}

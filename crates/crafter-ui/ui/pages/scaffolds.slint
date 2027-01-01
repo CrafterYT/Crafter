@@ -1,0 +1,368 @@
+// Pages that show what the core sends them and an honest empty state until their phase.
+
+import { Theme, Tone } from "../theme.slint";
+import { Ui, TextRow, BarRow } from "../state.slint";
+import { Icon, Btn, ButtonStyle, Tag, Dot, Field, Segmented, SwitchControl, Clickable } from "../components/controls.slint";
+import { Card, CardTitle, Divider, EmptyState, PageHeader, SectionLabel, Tabs, Quiet } from "../components/blocks.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export component Page inherits ScrollView {
+    in property <string> title;
+    in property <string> subtitle;
+    content-width: self.visible-width;
+    content-height: max(self.visible-height, body.preferred-height);
+    body := VerticalLayout {
+        width: root.visible-width;
+        height: root.content-height;
+        padding: Ui.wide ? 24px : 16px;
+        header := PageHeader { title: root.title; subtitle: root.subtitle; }
+        content := VerticalLayout { vertical-stretch: 1; @children }
+    }
+}
+
+component Panel inherits Rectangle {
+    background: Theme.panel;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Theme.line;
+    clip: true;
+    vertical-stretch: 0;
+    @children
+}
+
+component RowText inherits VerticalLayout {
+    in property <string> text;
+    in property <string> note;
+    horizontal-stretch: 1;
+    alignment: center;
+    Text { text: root.text; color: Theme.text; wrap: word-wrap; }
+    if root.note != "": Text { text: root.note; color: Theme.faint; font-size: 12px; wrap: word-wrap; }
+}
+
+export component InboxPage inherits Page {
+    title: "Inbox";
+    subtitle: "Decisions that are not urgent. Nothing here changes until you accept it.";
+    tabs := Tabs { items: ["Proposals " + Ui.proposals, "Captures " + Ui.captures]; }
+    Rectangle { height: 14px; vertical-stretch: 0; }
+    if tabs.current == 0 && Ui.inbox.length > 0: VerticalLayout {
+        alignment: start;
+        Panel {
+            VerticalLayout {
+                for item[index] in Ui.inbox: VerticalLayout {
+                    if index > 0: Divider { }
+                    HorizontalLayout {
+                        padding: 10px;
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        spacing: 10px;
+                        VerticalLayout { alignment: start; padding-top: 2px; Tag { text: item.kind; tone: item.tone; } }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            Text { text: item.title; color: Theme.text; font-weight: 700; wrap: word-wrap; }
+                            Text { text: item.why; color: Theme.faint; font-size: 12px; wrap: word-wrap; }
+                            if item.status == "quarantined": HorizontalLayout {
+                                padding-top: 6px;
+                                spacing: 8px;
+                                alignment: start;
+                                Tag { text: "Quarantined"; tone: yellow; }
+                                Text { text: item.reason; color: Theme.faint; font-size: 12px; vertical-alignment: center; }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                if item.status == "proposed": Btn { text: "Accept"; small: true; style: ButtonStyle.primary; clicked => { Ui.act(item.id, "accept"); } }
+                                if item.status == "proposed" || item.status == "quarantined": Btn { text: "Reject"; small: true; clicked => { Ui.act(item.id, "reject"); } }
+                                if item.status == "accepted": Tag { text: "Accepted"; tone: green; }
+                                if item.status == "rejected": Tag { text: "Rejected"; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if tabs.current == 0 && Ui.inbox.length == 0: EmptyState { vertical-stretch: 1; icon: "inbox"; text: "No proposals. When Crafter notices something about you or your work, it asks here first."; }
+    if tabs.current == 1 && Ui.capture-rows.length > 0: VerticalLayout {
+        alignment: start;
+        Panel {
+            VerticalLayout {
+                for item[index] in Ui.capture-rows: VerticalLayout {
+                    if index > 0: Divider { }
+                    HorizontalLayout {
+                        padding: 10px;
+                        padding-left: 12px;
+                        spacing: 10px;
+                        VerticalLayout { alignment: center; Icon { name: "file"; size: 15px; } }
+                        RowText { text: item.text; note: item.note; }
+                        VerticalLayout {
+                            alignment: center;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                padding-right: 2px;
+                                Btn { text: "Give to the hive"; small: true; clicked => { Ui.act(item.id, "task"); } }
+                                Btn { text: "Done"; small: true; clicked => { Ui.act(item.id, "done"); } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if tabs.current == 1 && Ui.capture-rows.length == 0: EmptyState { vertical-stretch: 1; icon: "file"; text: "No captures. The quick bar will let you save one from anywhere."; }
+}
+
+/// Bars under a heading for each group.
+component Bars inherits VerticalLayout {
+    in property <[BarRow]> rows;
+    alignment: start;
+    for item in root.rows: VerticalLayout {
+        if item.head: SectionLabel { text: item.group; height: 34px; vertical-alignment: center; }
+        HorizontalLayout {
+            height: 28px;
+            spacing: 12px;
+            Text { text: item.text; color: Theme.text; font-size: Theme.small; vertical-alignment: center; width: 210px; overflow: elide; }
+            Rectangle {
+                horizontal-stretch: 1;
+                Rectangle { x: 0px; height: 6px; width: parent.width * item.share / 100; border-radius: 3px; background: Theme.cherry; }
+            }
+            Text { text: item.note; color: Theme.faint; font-size: Theme.small; vertical-alignment: center; horizontal-alignment: right; width: 170px; overflow: elide; }
+        }
+    }
+}
+
+/// Notes that open with a click.
+component NoteRows inherits Panel {
+    in property <[TextRow]> rows;
+    VerticalLayout {
+        for item[index] in root.rows: VerticalLayout {
+            if index > 0: Divider { }
+            Rectangle {
+                background: touch.hovered ? Theme.panel2 : transparent;
+                touch := Clickable { label: item.text; width: 100%; height: 100%; clicked => { Ui.open-note(item.id); } }
+                HorizontalLayout {
+                    padding: 10px;
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 10px;
+                    VerticalLayout { alignment: center; Icon { name: "file"; size: 15px; } }
+                    RowText { text: item.text; note: item.note; }
+                }
+            }
+        }
+    }
+}
+
+component Profile inherits VerticalLayout {
+    property <string> section: "profile";
+    alignment: start;
+    spacing: 14px;
+    Card {
+        CardTitle { icon: "you"; text: "Add a fact"; }
+        Segmented {
+            label: "Section";
+            items: [{ id: "profile", label: "Profile" }, { id: "style", label: "Style" }, { id: "routines", label: "Routines" }, { id: "setup", label: "Setup" }];
+            current: root.section;
+            chosen(id) => { root.section = id; }
+        }
+        Rectangle { height: 8px; }
+        HorizontalLayout {
+            spacing: 8px;
+            fact := Field {
+                label: "A fact about you";
+                placeholder: root.section == "style" ? "Prefers short answers" : root.section == "routines" ? "Studies in the evening" : root.section == "setup" ? "Uses Visual Studio for C++" : "Studies computer science";
+                horizontal-stretch: 1;
+                accepted(text) => { Ui.add-fact(root.section, text); self.text = ""; }
+            }
+            Btn { text: "Add"; style: ButtonStyle.primary; enabled: fact.text != ""; clicked => { Ui.add-fact(root.section, fact.text); fact.text = ""; } }
+        }
+    }
+    if Ui.profile.length > 0: Panel {
+        VerticalLayout {
+            for item[index] in Ui.profile: VerticalLayout {
+                if index > 0: Divider { }
+                HorizontalLayout {
+                    padding: 10px;
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 10px;
+                    VerticalLayout { alignment: center; Tag { text: item.kind; } }
+                    RowText { text: item.text; note: item.note; }
+                    VerticalLayout { alignment: center; Btn { text: "Forget"; small: true; clicked => { Ui.act(item.id, "forget"); } } }
+                }
+            }
+        }
+    }
+    if Ui.profile.length == 0: Quiet { text: "Nothing about you yet. Tell " + Ui.assistant + " \"remember that...\", or add it here."; }
+}
+
+export component YouPage inherits Page {
+    title: "You";
+    subtitle: "What Crafter knows about you and how you work. Every line has a source; only you change it.";
+    tabs := Tabs { items: ["Profile", "What Crafter has learned", "Insights"]; }
+    Rectangle { height: 14px; vertical-stretch: 0; }
+    if tabs.current == 0: Profile { }
+    if tabs.current == 1 && Ui.learned.length > 0: VerticalLayout { alignment: start; NoteRows { rows: Ui.learned; } }
+    if tabs.current == 1 && Ui.learned.length == 0: EmptyState { vertical-stretch: 1; icon: "bulb"; text: "No lessons or remembered decisions yet."; }
+    if tabs.current == 2 && Ui.insights.length > 0: VerticalLayout { alignment: start; Card { Bars { rows: Ui.insights; } } }
+    if tabs.current == 2 && Ui.insights.length == 0: EmptyState { vertical-stretch: 1; icon: "bolt"; text: "Insights appear after your first day with the journal on."; }
+}
+
+export component PlaybooksPage inherits Page {
+    title: "Playbooks";
+    subtitle: "Your saved workflows. They run in the folder that is open.";
+    if Ui.playbooks.length > 0: VerticalLayout {
+        alignment: start;
+        Panel {
+            VerticalLayout {
+                for item[index] in Ui.playbooks: VerticalLayout {
+                    if index > 0: Divider { }
+                    HorizontalLayout {
+                        padding: 10px;
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        spacing: 10px;
+                        VerticalLayout { alignment: center; Icon { name: "book"; size: 15px; } }
+                        RowText { text: item.title; note: item.problem != "" ? "Cannot run: " + item.problem : item.note; }
+                        VerticalLayout {
+                            alignment: center;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                if item.proposed: Tag { text: "Proposed"; tone: violet; }
+                                if item.problem != "": Tag { text: "Has a mistake"; tone: red; }
+                                if !item.proposed: Btn { text: "Edit"; small: true; tip: "Opens the note"; clicked => { Ui.open-note(item.id); } }
+                                if !item.proposed && item.problem == "" && Ui.play-id != item.id: Btn { text: "Start"; small: true; style: ButtonStyle.primary; clicked => { Ui.prepare-play(item.id); } }
+                            }
+                        }
+                    }
+                    if Ui.play-id == item.id: VerticalLayout {
+                        padding: 12px;
+                        padding-top: 2px;
+                        spacing: 8px;
+                        Text { text: item.steps; color: Theme.faint; font-size: Theme.small; wrap: word-wrap; }
+                        for param in Ui.play-params: HorizontalLayout {
+                            spacing: 10px;
+                            Text { text: param.text; color: Theme.text; font-size: Theme.small; width: 120px; vertical-alignment: center; overflow: elide; }
+                            Field { label: param.text; placeholder: param.note; horizontal-stretch: 1; edited(text) => { Ui.set-param(param.id, text); } }
+                        }
+                        HorizontalLayout {
+                            alignment: end;
+                            spacing: 8px;
+                            Btn { text: "Cancel"; clicked => { Ui.prepare-play(""); } }
+                            Btn { text: "Start"; style: ButtonStyle.primary; clicked => { Ui.play(item.id); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if Ui.playbooks.length == 0: EmptyState { vertical-stretch: 1; icon: "book"; text: "No playbooks yet. When a run goes well, save it as a playbook and reuse it."; action: "Open chat"; acted => { Ui.go("chat"); } }
+}
+
+export component SchedulePage inherits Page {
+    property <string> days: "";
+    title: "Schedule";
+    subtitle: "Scheduled work prepares, never acts. Jobs run while Crafter is open or in the tray.";
+    VerticalLayout {
+        alignment: start;
+        spacing: 16px;
+        Card {
+            CardTitle { icon: "bell"; text: "Reminders"; note: Ui.reminders.length; }
+            for item[index] in Ui.reminders: VerticalLayout {
+                if index > 0: Divider { }
+                HorizontalLayout {
+                    height: 38px;
+                    spacing: 10px;
+                    VerticalLayout { alignment: center; Dot { tone: yellow; } }
+                    Text { text: item.text; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                    Text { text: item.note; color: Theme.faint; vertical-alignment: center; }
+                    VerticalLayout {
+                        alignment: center;
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Btn { text: "In an hour"; small: true; clicked => { Ui.act(item.id, "60"); } }
+                            Btn { text: "Done"; small: true; clicked => { Ui.act(item.id, "done"); } }
+                        }
+                    }
+                }
+            }
+            Rectangle { height: 8px; }
+            HorizontalLayout {
+                spacing: 8px;
+                reminder := Field {
+                    label: "New reminder";
+                    placeholder: "tomorrow at 9:00 call the library";
+                    horizontal-stretch: 1;
+                    accepted(text) => { Ui.remind(text); self.text = ""; }
+                }
+                Btn { text: "Remind me"; enabled: reminder.text != ""; clicked => { Ui.remind(reminder.text); reminder.text = ""; } }
+            }
+        }
+        if Ui.jobs.length > 0: Panel {
+            VerticalLayout {
+                for item[index] in Ui.jobs: VerticalLayout {
+                    if index > 0: Divider { }
+                    HorizontalLayout {
+                        padding: 10px;
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        spacing: 10px;
+                        Text { text: item.name; color: Theme.text; font-size: Theme.small; font-weight: 700; vertical-alignment: center; width: 150px; overflow: elide; }
+                        Text { text: item.when; color: Theme.text; font-size: Theme.small; vertical-alignment: center; width: 120px; overflow: elide; }
+                        Text { text: item.next; color: Theme.text; font-size: Theme.small; vertical-alignment: center; width: 120px; overflow: elide; }
+                        Text { text: item.last; color: Theme.faint; font-size: Theme.small; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                        VerticalLayout { alignment: center; Tag { text: item.runs-as; } }
+                        VerticalLayout { alignment: center; Btn { text: "Run now"; small: true; clicked => { Ui.act(item.id, "run"); } } }
+                        if item.own: VerticalLayout { alignment: center; Btn { text: "Remove"; small: true; clicked => { Ui.act(item.id, "remove"); } } }
+                        VerticalLayout { alignment: center; SwitchControl { label: item.name; on: item.on; clicked => { Ui.act(item.id, item.on ? "off" : "on"); } } }
+                    }
+                }
+            }
+        }
+        Card {
+            CardTitle { icon: "cal"; text: "Prepare something regularly"; }
+            HorizontalLayout {
+                spacing: 8px;
+                wish := Field { label: "What to prepare"; placeholder: "A status note about my project"; horizontal-stretch: 1; }
+                time := Field { label: "Time"; placeholder: "17:00"; width: 80px; }
+            }
+            Rectangle { height: 8px; }
+            HorizontalLayout {
+                spacing: 8px;
+                Segmented {
+                    label: "Days";
+                    pad: 8px;
+                    items: [{ id: "", label: "Daily" }, { id: "mon,tue,wed,thu,fri", label: "Weekdays" }, { id: "mon", label: "Mon" }, { id: "tue", label: "Tue" }, { id: "wed", label: "Wed" }, { id: "thu", label: "Thu" }, { id: "fri", label: "Fri" }, { id: "sat", label: "Sat" }, { id: "sun", label: "Sun" }];
+                    current: root.days;
+                    chosen(id) => { root.days = id; }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Btn { text: "Add"; enabled: wish.text != "" && time.text != ""; clicked => { Ui.add-job(wish.text, time.text, root.days); } }
+            }
+        }
+    }
+}
+
+export component JournalPage inherits Page {
+    title: "Journal";
+    subtitle: "Only app names and times are recorded. Never titles, keystrokes or screenshots.";
+    VerticalLayout {
+        alignment: start;
+        spacing: 16px;
+        Card {
+            HorizontalLayout {
+                spacing: 10px;
+                Text { text: Ui.journal-paused ? "The journal is paused." : "The journal is on."; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+                VerticalLayout { alignment: center; SwitchControl { label: "Journal"; on: !Ui.journal-paused; clicked => { Ui.pause-journal(!Ui.journal-paused); } } }
+            }
+        }
+        Card {
+            CardTitle { icon: "journal"; text: "Today"; }
+            if Ui.today.length > 0: Bars { rows: Ui.today; }
+            if Ui.today.length == 0: Quiet { text: "Nothing yet. The first minutes appear here soon."; }
+        }
+        if Ui.journal-days.length > 0: NoteRows { rows: Ui.journal-days; }
+        if Ui.journal-days.length == 0: Quiet { text: "Each day becomes a note shortly before midnight."; }
+    }
+}

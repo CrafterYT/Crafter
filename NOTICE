@@ -1,0 +1,21 @@
+Crafter includes third-party software under these licences.
+
+Slint (https://slint.dev), Slint Royalty-free Desktop, Mobile, and Web Applications License 2.0.
+The credit it asks for is in Settings, About.
+
+The orb is ported from OpenUltron, Apache License 2.0.
+Copyright 2026 Nitish. OpenUltron is derived from OpenJarvis, Copyright The OpenJarvis Authors.
+Changed: rewritten in Rust for the processor and with its own shaders for the graphics card, in Crafter's colours and with its states.
+The licence is in licences\Apache-2.0.txt and at https://www.apache.org/licenses/LICENSE-2.0.
+
+alacritty_terminal (https://github.com/alacritty/alacritty), Apache License 2.0. Used unchanged.
+
+option-ext (https://github.com/soc/option-ext), Mozilla Public License 2.0.
+Used unchanged. Its source is available at https://crates.io/crates/option-ext.
+
+notify (https://github.com/notify-rs/notify), public domain (CC0 1.0 Universal).
+
+SQLite (https://sqlite.org), public domain.
+
+All other Rust crates in the program are used under MIT, Apache-2.0, Unicode-3.0, Zlib, ISC,
+BSL-1.0, BSD-2-Clause or BSD-3-Clause. Run `cargo deny list` for the full list.

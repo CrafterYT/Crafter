@@ -1,0 +1,7 @@
+/target/
+/dev/data/*
+!/dev/data/config/
+/dev/data/config/*
+!/dev/data/config/settings.toml
+*.zip
+/dist/

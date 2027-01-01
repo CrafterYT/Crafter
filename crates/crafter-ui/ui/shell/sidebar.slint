@@ -1,0 +1,179 @@
+import { Theme, Tone } from "../theme.slint";
+import { Ui } from "../state.slint";
+import { Icon, Clickable } from "../components/controls.slint";
+import { ScrollView } from "std-widgets.slint";
+
+component Mark inherits Rectangle {
+    width: 30px;
+    height: 30px;
+    accessible-role: none;
+    Path {
+        viewbox-width: 30; viewbox-height: 30;
+        stroke-width: 1.6px;
+        stroke: Ui.phase-tone == Tone.none ? Theme.faint : Ui.phase-tone == Tone.cherry ? Theme.cherry : Theme.tone(Ui.phase-tone);
+        commands: "M15 1.5 L27 8.5 L27 21.5 L15 28.5 L3 21.5 L3 8.5 Z";
+    }
+    Path {
+        viewbox-width: 30; viewbox-height: 30;
+        fill: Theme.cherry;
+        commands: "M15 8 L21 11.5 L21 18.5 L15 22 L9 18.5 L9 11.5 Z";
+    }
+    Path {
+        viewbox-width: 30; viewbox-height: 30;
+        fill: Theme.wine;
+        commands: "M15 11.5 L18 13.2 L18 16.8 L15 18.5 L12 16.8 L12 13.2 Z";
+    }
+}
+
+component NavItem inherits Clickable {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> active;
+    in property <int> badge;
+    in property <bool> open;
+    private property <string> count: root.badge > 9 ? "9+" : root.badge;
+    label: root.badge > 0 ? root.text + ", " + root.badge : root.text;
+    accessible-item-selected: root.active;
+    height: Ui.short-window ? 36px : 40px;
+    Rectangle {
+        border-radius: 10px;
+        background: root.active ? Theme.wine-soft : root.hovered ? Theme.panel2 : transparent;
+        animate background { duration: Theme.hover; }
+    }
+    if root.active: Rectangle {
+        x: -10px;
+        width: 3px;
+        height: parent.height - (Ui.short-window ? 16px : 20px);
+        border-radius: 2px;
+        background: Theme.cherry;
+    }
+    Icon {
+        x: 13px;
+        name: root.icon;
+        colorize: root.active || root.hovered ? Theme.text : Theme.muted;
+    }
+    if root.open: Text {
+        x: 43px;
+        text: root.text;
+        color: root.active || root.hovered ? Theme.text : Theme.muted;
+        vertical-alignment: center;
+    }
+    if root.badge > 0: Rectangle {
+        x: root.open ? parent.width - self.width - 12px : 28px;
+        y: root.open ? (parent.height - self.height) / 2 : 5px;
+        width: max(16px, digits.preferred-width + 8px);
+        height: 16px;
+        border-radius: 8px;
+        background: Theme.cherry;
+        digits := Text { text: root.count; color: Theme.on-accent; font-size: 10px; font-weight: 700; }
+    }
+    if !root.open: Rectangle {
+        Tooltip {
+            Rectangle {
+                background: Theme.panel3; border-width: 1px; border-color: Theme.line2; border-radius: 8px;
+                HorizontalLayout { padding: 6px; padding-left: 9px; padding-right: 9px; Text { text: root.text; color: Theme.text; font-size: 12px; } }
+            }
+        }
+    }
+}
+
+component Group inherits VerticalLayout {
+    in property <string> title;
+    in property <bool> first;
+    in property <bool> open;
+    if root.open: Rectangle {
+        height: 32px;
+        Text { x: 10px; y: 12px; text: root.title.to-uppercase(); color: Theme.faint; font-size: Theme.tiny; letter-spacing: 0.88px; }
+    }
+    if !root.open && !root.first: Rectangle {
+        height: Ui.short-window ? 13px : 19px;
+        Rectangle { width: parent.width - 12px; height: 1px; background: Theme.line; }
+    }
+}
+
+export component Sidebar inherits Rectangle {
+    in property <bool> open;
+    private property <[{ id: string, label: string, icon: string, group: string }]> pages: [
+        { id: "home", label: "Home", icon: "home", group: "Work" },
+        { id: "chat", label: "Chat", icon: "chat", group: "" },
+        { id: "hive", label: "Hive", icon: "hive", group: "" },
+        { id: "inbox", label: "Inbox", icon: "inbox", group: "" },
+        { id: "launch", label: "Launch", icon: "rocket", group: "Tools" },
+        { id: "agents", label: "Other agents", icon: "agents", group: "" },
+        { id: "you", label: "You", icon: "you", group: "You" },
+        { id: "playbooks", label: "Playbooks", icon: "book", group: "" },
+        { id: "schedule", label: "Schedule", icon: "cal", group: "" },
+        { id: "journal", label: "Journal", icon: "journal", group: "" },
+        { id: "vault", label: "Vault", icon: "db", group: "Knowledge and safety" },
+        { id: "zones", label: "Zones", icon: "shield", group: "" },
+    ];
+    width: root.open ? 220px : 64px;
+    background: Theme.bg2;
+    clip: true;
+    accessible-role: navigation;
+    accessible-label: "Pages";
+    animate width { duration: Theme.panel-move; easing: ease; }
+
+    // The keys work while the focus is anywhere in the sidebar.
+    function step(by: int) {
+        root.at = clamp(root.at + by, 0, root.pages.length - 1);
+        Ui.go(root.pages[root.at].id);
+    }
+    private property <int> at;
+
+    FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        key-pressed(event) => {
+            if (event.text == Key.DownArrow) { root.step(1); return accept; }
+            if (event.text == Key.UpArrow) { root.step(-1); return accept; }
+            reject
+        }
+        VerticalLayout {
+            padding-top: 12px;
+            padding-bottom: 12px;
+            HorizontalLayout {
+                height: 50px;
+                padding-left: 16px;
+                padding-bottom: 10px;
+                spacing: 10px;
+                alignment: start;
+                VerticalLayout { alignment: center; Mark { } }
+                if root.open: Text { text: "Crafter"; color: Theme.text; font-family: Theme.display; font-size: 15px; font-weight: 600; letter-spacing: 0.2px; vertical-alignment: center; }
+                if root.open: Text { text: "Hive"; color: Theme.muted; font-weight: 500; vertical-alignment: center; }
+            }
+            list := Flickable {
+                vertical-stretch: 1;
+                content-height: items.preferred-height;
+                content-width: self.width;
+                interactive: false;
+                // The padding is inside, so the mark at the window's edge is not cut off.
+                items := VerticalLayout {
+                    padding-left: 10px;
+                    padding-right: 11px;
+                    alignment: start;
+                    spacing: 2px;
+                    for page[index] in root.pages: VerticalLayout {
+                        if page.group != "": Group { title: page.group; first: index == 0; open: root.open; }
+                        NavItem {
+                            text: page.label;
+                            icon: page.icon;
+                            open: root.open;
+                            active: Ui.page == page.id;
+                            badge: page.id == "chat" ? Ui.waiting : page.id == "inbox" ? Ui.inbox-badge : page.id == "schedule" ? Ui.schedule-badge : 0;
+                            clicked => { root.at = index; Ui.go(page.id); }
+                        }
+                    }
+                }
+            }
+            VerticalLayout {
+                padding-left: 10px;
+                padding-right: 11px;
+                spacing: 2px;
+                NavItem { text: "Settings"; icon: "gear"; open: root.open; active: Ui.page == "settings"; clicked => { Ui.go("settings"); } }
+                NavItem { text: root.open ? "Collapse" : "Expand"; label: root.open ? "Collapse sidebar" : "Expand sidebar"; icon: "side"; open: root.open; clicked => { Ui.toggle-sidebar(); } }
+            }
+        }
+    }
+    Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+}

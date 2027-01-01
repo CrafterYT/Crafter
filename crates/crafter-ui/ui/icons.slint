@@ -1,0 +1,102 @@
+// One property per file in icons/. `get` turns the name in a message or a model row into its image.
+
+export global Icons {
+    out property <image> agents: @image-url("icons/agents.svg");
+    out property <image> alert: @image-url("icons/alert.svg");
+    out property <image> bell: @image-url("icons/bell.svg");
+    out property <image> bolt: @image-url("icons/bolt.svg");
+    out property <image> book: @image-url("icons/book.svg");
+    out property <image> bulb: @image-url("icons/bulb.svg");
+    out property <image> cal: @image-url("icons/cal.svg");
+    out property <image> chat: @image-url("icons/chat.svg");
+    out property <image> check: @image-url("icons/check.svg");
+    out property <image> chev: @image-url("icons/chev.svg");
+    out property <image> clip: @image-url("icons/clip.svg");
+    out property <image> clock: @image-url("icons/clock.svg");
+    out property <image> db: @image-url("icons/db.svg");
+    out property <image> down: @image-url("icons/down.svg");
+    out property <image> eye: @image-url("icons/eye.svg");
+    out property <image> file: @image-url("icons/file.svg");
+    out property <image> flag: @image-url("icons/flag.svg");
+    out property <image> folder: @image-url("icons/folder.svg");
+    out property <image> gear: @image-url("icons/gear.svg");
+    out property <image> git: @image-url("icons/git.svg");
+    out property <image> hand: @image-url("icons/hand.svg");
+    out property <image> hive: @image-url("icons/hive.svg");
+    out property <image> home: @image-url("icons/home.svg");
+    out property <image> inbox: @image-url("icons/inbox.svg");
+    out property <image> journal: @image-url("icons/journal.svg");
+    out property <image> link: @image-url("icons/link.svg");
+    out property <image> lock: @image-url("icons/lock.svg");
+    out property <image> mail: @image-url("icons/mail.svg");
+    out property <image> menu: @image-url("icons/menu.svg");
+    out property <image> moon: @image-url("icons/moon.svg");
+    out property <image> pause: @image-url("icons/pause.svg");
+    out property <image> play: @image-url("icons/play.svg");
+    out property <image> plus: @image-url("icons/plus.svg");
+    out property <image> refresh: @image-url("icons/refresh.svg");
+    out property <image> right: @image-url("icons/right.svg");
+    out property <image> rocket: @image-url("icons/rocket.svg");
+    out property <image> search: @image-url("icons/search.svg");
+    out property <image> shield: @image-url("icons/shield.svg");
+    out property <image> side: @image-url("icons/side.svg");
+    out property <image> spark: @image-url("icons/spark.svg");
+    out property <image> stop: @image-url("icons/stop.svg");
+    out property <image> sun: @image-url("icons/sun.svg");
+    out property <image> term: @image-url("icons/term.svg");
+    out property <image> trash: @image-url("icons/trash.svg");
+    out property <image> up: @image-url("icons/up.svg");
+    out property <image> x: @image-url("icons/x.svg");
+    out property <image> you: @image-url("icons/you.svg");
+
+    public pure function get(name: string) -> image {
+        name == "agents" ? agents
+            : name == "alert" ? alert
+            : name == "bell" ? bell
+            : name == "bolt" ? bolt
+            : name == "book" ? book
+            : name == "bulb" ? bulb
+            : name == "cal" ? cal
+            : name == "chat" ? chat
+            : name == "check" ? check
+            : name == "chev" ? chev
+            : name == "clip" ? clip
+            : name == "clock" ? clock
+            : name == "db" ? db
+            : name == "down" ? down
+            : name == "eye" ? eye
+            : name == "file" ? file
+            : name == "flag" ? flag
+            : name == "folder" ? folder
+            : name == "gear" ? gear
+            : name == "git" ? git
+            : name == "hand" ? hand
+            : name == "hive" ? hive
+            : name == "home" ? home
+            : name == "inbox" ? inbox
+            : name == "journal" ? journal
+            : name == "link" ? link
+            : name == "lock" ? lock
+            : name == "mail" ? mail
+            : name == "menu" ? menu
+            : name == "moon" ? moon
+            : name == "pause" ? pause
+            : name == "play" ? play
+            : name == "plus" ? plus
+            : name == "refresh" ? refresh
+            : name == "right" ? right
+            : name == "rocket" ? rocket
+            : name == "search" ? search
+            : name == "shield" ? shield
+            : name == "side" ? side
+            : name == "spark" ? spark
+            : name == "stop" ? stop
+            : name == "sun" ? sun
+            : name == "term" ? term
+            : name == "trash" ? trash
+            : name == "up" ? up
+            : name == "x" ? x
+            : name == "you" ? you
+            : spark
+    }
+}

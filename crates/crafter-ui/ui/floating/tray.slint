@@ -1,0 +1,40 @@
+import { Ui } from "../state.slint";
+
+export struct TrayItem { id: string, name: string }
+
+/// The icon beside the clock. The number and the menu follow what the core reports.
+export component Tray inherits SystemTrayIcon {
+    in property <bool> journal-known;
+    in property <bool> journal-paused;
+    in property <[TrayItem]> launch;
+    callback open-crafter;
+    callback open-waiting;
+    callback open-quick-bar;
+    callback pause-journal(on: bool);
+    callback set-private(on: bool);
+    callback stop-all;
+    callback run(id: string);
+    callback exit;
+
+    icon: Ui.halted ? @image-url("tray-halted.svg")
+        : Ui.waiting > 0 ? @image-url("tray-waiting.svg")
+        : root.journal-paused ? @image-url("tray-paused.svg") : @image-url("../app-icon.svg");
+    title: "Crafter";
+    tooltip: Ui.halted ? "Crafter: halted" : Ui.waiting > 0 ? "Crafter: " + Ui.waiting + " waiting for you" : "Crafter";
+    clicked => { root.open-crafter(); }
+    Menu {
+        MenuItem { title: "Show Crafter"; activated => { root.open-crafter(); } }
+        MenuItem { title: "Quick bar"; activated => { root.open-quick-bar(); } }
+        MenuItem { title: Ui.waiting + " waiting for you"; enabled: Ui.waiting > 0; activated => { root.open-waiting(); } }
+        if root.launch.length > 0: Menu {
+            title: "Launch";
+            for item in root.launch: MenuItem { title: item.name; activated => { root.run(item.id); } }
+        }
+        MenuSeparator { }
+        MenuItem { title: root.journal-paused ? "Resume journal" : "Pause journal"; enabled: root.journal-known; activated => { root.pause-journal(!root.journal-paused); } }
+        MenuItem { title: "Private mode"; checkable: true; checked: Ui.private; activated => { root.set-private(!Ui.private); } }
+        MenuItem { title: Ui.halted ? "Resume" : "Stop all"; activated => { root.stop-all(); } }
+        MenuSeparator { }
+        MenuItem { title: "Exit"; activated => { root.exit(); } }
+    }
+}

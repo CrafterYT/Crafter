@@ -1,0 +1,7 @@
+[target.x86_64-pc-windows-msvc]
+# Static CRT: users need no Visual C++ redistributable.
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[env]
+# Debug builds started through cargo keep their data here, never in the real profile folders.
+CRAFTER_DATA_DIR = { value = "dev/data", relative = true }

@@ -1,0 +1,89 @@
+import { Theme, Tone } from "../theme.slint";
+import { Ui } from "../state.slint";
+import { OrbImage } from "../orb/orb-image.slint";
+
+/// The small orb on the desktop. It takes no place in the taskbar and stays above other windows.
+export component FloatingWindow inherits Window {
+    in property <length> size: 88px;
+    in property <bool> journal-known;
+    in property <bool> journal-paused;
+    callback open-quick-bar;
+    callback open-crafter;
+    callback drag;
+    callback hide-orb;
+    callback pause-journal(on: bool);
+    callback set-private(on: bool);
+    callback stop-all;
+    callback exit;
+
+    title: "Crafter orb";
+    icon: @image-url("../app-icon.svg");
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: Theme.font;
+    width: root.size;
+    height: root.size;
+
+    menu := ContextMenuArea {
+        // On this side of the menu the clicks for the orb itself arrive.
+        touch := TouchArea {
+            private property <length> from-x;
+            private property <length> from-y;
+            private property <bool> dragged;
+            mouse-cursor: pointer;
+            accessible-role: button;
+            accessible-label: "Crafter: " + Ui.caption;
+            accessible-action-default => { root.open-quick-bar(); }
+            pointer-event(event) => {
+                if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                    self.from-x = self.mouse-x;
+                    self.from-y = self.mouse-y;
+                    self.dragged = false;
+                }
+            }
+            moved => {
+                if (self.pressed && !self.dragged && (abs(self.mouse-x - self.from-x) > 4px || abs(self.mouse-y - self.from-y) > 4px)) {
+                    self.dragged = true;
+                    root.drag();
+                }
+            }
+            clicked => { if (!self.dragged) { wait.running = true; } }
+            double-clicked => { wait.running = false; root.open-crafter(); }
+        }
+        // A click waits a moment, because it may become a double click.
+        wait := Timer {
+            interval: 260ms;
+            running: false;
+            triggered => { self.running = false; root.open-quick-bar(); }
+        }
+        Menu {
+            MenuItem { title: "Show Crafter"; activated => { root.open-crafter(); } }
+            MenuItem { title: "Quick bar"; activated => { root.open-quick-bar(); } }
+            MenuSeparator { }
+            MenuItem { title: root.journal-paused ? "Resume journal" : "Pause journal"; enabled: root.journal-known; activated => { root.pause-journal(!root.journal-paused); } }
+            MenuItem { title: "Private mode"; checkable: true; checked: Ui.private; activated => { root.set-private(!Ui.private); } }
+            MenuItem { title: Ui.halted ? "Resume" : "Stop all"; activated => { root.stop-all(); } }
+            MenuSeparator { }
+            MenuItem { title: "Hide floating orb"; activated => { root.hide-orb(); } }
+            MenuItem { title: "Exit"; activated => { root.exit(); } }
+        }
+    }
+    Rectangle {
+        border-radius: self.width / 2;
+        background: Theme.floating-orb;
+        border-width: 2px;
+        border-color: Ui.phase-tone == Tone.none ? Theme.floating-ring
+            : Ui.phase-tone == Tone.cherry ? Theme.cherry : Theme.tone(Ui.phase-tone);
+        OrbImage { }
+    }
+    if Ui.waiting > 0: Rectangle {
+        x: parent.width - self.width;
+        y: 0;
+        width: max(20px, digits.preferred-width + 10px);
+        height: 20px;
+        border-radius: 10px;
+        background: Theme.cherry;
+        digits := Text { text: Ui.waiting > 9 ? "9+" : Ui.waiting; color: Theme.on-accent; font-size: 11px; font-weight: 700; }
+    }
+}

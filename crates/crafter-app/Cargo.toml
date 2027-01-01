@@ -1,0 +1,50 @@
+[package]
+name = "crafter-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+crafter-agents.workspace = true
+crafter-bridge.workspace = true
+crafter-config.workspace = true
+crafter-connect.workspace = true
+crafter-core.workspace = true
+crafter-herald.workspace = true
+crafter-journal.workspace = true
+crafter-launch.workspace = true
+crafter-memory.workspace = true
+crafter-orchestration.workspace = true
+crafter-pc.workspace = true
+crafter-permissions.workspace = true
+crafter-process.workspace = true
+crafter-runtime.workspace = true
+crafter-schedule.workspace = true
+crafter-self.workspace = true
+crafter-terminal.workspace = true
+jiff.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+toml_edit.workspace = true
+ulid.workspace = true
+tracing.workspace = true
+tracing-appender.workspace = true
+tracing-subscriber.workspace = true
+windows = { workspace = true, features = [
+    "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

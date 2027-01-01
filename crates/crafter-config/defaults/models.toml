@@ -1,0 +1,53 @@
+# The models Claude Code offers, by the names that `claude --model` takes.
+#
+# This file is part of Crafter. To add a model, write a [[model]] block like these into
+# models.toml in Crafter's settings folder. The same id again replaces a block of this file.
+#
+# speed:   fast, balanced or deep. Herald uses the first fast one, the hive the first
+#          balanced one, until you choose.
+# route:   omniroute for a model of the gateway. Left out: Claude's own.
+# efforts: the levels the model knows. If you ask for another one, Claude Code takes the
+#          next lower level.
+# Source:  https://code.claude.com/docs/en/model-config, read on 2026-12-25.
+
+[[model]]
+id = "haiku"
+label = "Claude Haiku"
+speed = "fast"
+efforts = ["Low", "Mid", "High", "Extra High", "Max"]
+
+[[model]]
+id = "sonnet"
+label = "Claude Sonnet"
+speed = "balanced"
+efforts = ["Low", "Mid", "High", "Extra High", "Max"]
+
+[[model]]
+id = "opus"
+label = "Claude Opus"
+speed = "deep"
+efforts = ["Low", "Mid", "High", "Extra High", "Max"]
+
+[[model]]
+id = "fable"
+label = "Claude Fable"
+speed = "deep"
+efforts = ["Low", "Mid", "High", "Extra High", "Max"]
+
+# What OmniRoute is asked for. It chooses the model itself. Crafter uses the first one, and the
+# next one when that gives no answer. Only ones that cost nothing: Crafter never adds others.
+
+# A combo that you make in OmniRoute, with the free models that work for you
+# (docs/omniroute.md). Without it, OmniRoute says no and the next one is used.
+[[model]]
+id = "crafter"
+label = "OmniRoute chooses"
+speed = "balanced"
+route = "omniroute"
+
+# OmniRoute's own mix of free models.
+[[model]]
+id = "auto/best-free"
+label = "OmniRoute's free mix"
+speed = "balanced"
+route = "omniroute"

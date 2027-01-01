@@ -1,0 +1,288 @@
+import { Theme, Tone } from "../theme.slint";
+import { Ui } from "../state.slint";
+import { Clickable, Segmented, SwitchControl, SliderControl, Icon, Btn, LinkText, Field, KeysButton } from "../components/controls.slint";
+import { Card, Divider, EmptyState } from "../components/blocks.slint";
+import { Sheet } from "sheet.slint";
+import { ScrollView, AboutSlint } from "std-widgets.slint";
+
+component Setting inherits VerticalLayout {
+    in property <string> name;
+    in property <string> note;
+    Divider { }
+    HorizontalLayout {
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 14px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text { text: root.name; color: Theme.text; }
+            if root.note != "": Text { text: root.note; color: Theme.faint; font-size: 12px; wrap: word-wrap; }
+        }
+        VerticalLayout { alignment: center; HorizontalLayout { @children } }
+    }
+}
+
+component Appearance inherits Card {
+    pad: 14px;
+    Text { text: "Appearance"; color: Theme.text; font-family: Theme.display; font-size: 17px; font-weight: 600; }
+    Rectangle { height: 8px; }
+    Setting {
+        name: "Theme";
+        Segmented {
+            label: "Theme";
+            items: [{ id: "dark", label: "Dark" }, { id: "light", label: "Light" }, { id: "system", label: "Follow Windows" }];
+            current: Ui.theme-choice;
+            chosen(id) => { Ui.set-theme(id); }
+        }
+    }
+    Setting {
+        name: "Colour";
+        note: "Buttons, marks and the orb. Black and white stay as they are.";
+        HorizontalLayout {
+            spacing: 4px;
+            accessible-role: radio-group;
+            accessible-label: "Colour";
+            for name in Theme.accents: spot := Clickable {
+                private property <bool> on: name == Theme.accent;
+                width: 28px;
+                height: 28px;
+                ring-radius: 14px;
+                label: name;
+                tip: name;
+                accessible-role: radio-button;
+                accessible-checkable: true;
+                accessible-checked: self.on;
+                clicked => { Ui.set-accent(name); }
+                Rectangle { width: 26px; height: 26px; border-radius: 13px; border-width: 2px; border-color: spot.on ? Theme.text : transparent; }
+                Rectangle { width: 18px; height: 18px; border-radius: 9px; background: Theme.accent-colour(name); }
+            }
+        }
+    }
+    Setting {
+        name: "Sidebar";
+        note: "Show page names next to the icons";
+        SwitchControl { label: "Show page names"; on: Ui.sidebar-open; clicked => { Ui.toggle-sidebar(); } }
+    }
+    Setting {
+        name: "Orb quality";
+        note: "Now: " + Ui.orb-actual + (Ui.orb-frame-time == "" ? "" : ", " + Ui.orb-frame-time + " per frame") + ". Auto measures this PC and steps down when things get slow. Lite needs no graphics card.";
+        Segmented {
+            label: "Orb quality";
+            items: [{ id: "auto", label: "Auto" }, { id: "ultra", label: "Ultra" }, { id: "high", label: "High" }, { id: "balanced", label: "Balanced" }, { id: "lite", label: "Lite" }, { id: "still", label: "Still" }];
+            current: Ui.orb-tier;
+            chosen(id) => { Ui.set-orb-tier(id); }
+        }
+    }
+    Setting {
+        name: "Orb behind the chat";
+        note: round(Ui.orb-behind) + " %. Lighter in the light theme, so text stays easy to read.";
+        SliderControl {
+            label: "Orb behind the chat";
+            maximum: 30;
+            value: Ui.orb-behind;
+            moved(value) => { Ui.orb-behind = value; }
+            released(value) => { Ui.set-orb-behind(value); }
+        }
+    }
+    Setting {
+        name: "Reduced motion";
+        note: "Stops animations and keeps the orb still. Windows' own animation switch is followed too.";
+        SwitchControl { label: "Reduced motion"; on: Theme.reduced-motion; clicked => { Ui.set-reduced-motion(!self.on); } }
+    }
+}
+
+component Keybinds inherits Card {
+    pad: 14px;
+    HorizontalLayout {
+        spacing: 12px;
+        Text { text: "Keybinds"; color: Theme.text; font-family: Theme.display; font-size: 17px; font-weight: 600; vertical-alignment: center; }
+        Rectangle { horizontal-stretch: 1; }
+        filter := Field { width: 200px; label: "Search shortcuts"; placeholder: "Search"; }
+        Btn { text: "Reset all"; clicked => { Ui.reset-keys(""); } }
+    }
+    Rectangle { height: 8px; }
+    Text { text: "Click a shortcut and press the new keys. Escape leaves it as it is. Launch items have theirs on the Launch page."; color: Theme.muted; wrap: word-wrap; }
+    Rectangle { height: 10px; }
+    for item in Ui.keybinds: Rectangle {
+        private property <bool> found: Ui.fits(item.name + " " + item.keys, filter.text);
+        visible: self.found;
+        height: self.found ? row.preferred-height : 0px;
+        row := Setting {
+            width: 100%;
+            name: item.global ? item.name + " (anywhere in Windows)" : item.name;
+            note: item.error;
+            HorizontalLayout {
+                spacing: 12px;
+                if item.changed: LinkText { text: "Reset"; label: "Reset " + item.name; clicked => { Ui.reset-keys(item.action); } }
+                VerticalLayout { alignment: center; KeysButton { owner: item.action; name: item.name; keys: item.keys; recording: Ui.recording == item.action; clicked => { Ui.record(item.action); } } }
+            }
+        }
+    }
+}
+
+component Background inherits Card {
+    pad: 14px;
+    Text { text: "Background"; color: Theme.text; font-family: Theme.display; font-size: 17px; font-weight: 600; }
+    Rectangle { height: 8px; }
+    Setting {
+        name: "Floating orb";
+        note: "A small orb above your other windows. Click it for the quick bar, drag it where you like. It hides while an app fills the whole screen.";
+        SwitchControl { label: "Floating orb"; on: Ui.floating-orb; clicked => { Ui.set-floating-orb(!self.on); } }
+    }
+    Setting {
+        name: "Size of the floating orb";
+        Segmented {
+            label: "Size of the floating orb";
+            items: [{ id: "72", label: "Small" }, { id: "88", label: "Medium" }, { id: "112", label: "Large" }];
+            current: Ui.floating-size;
+            chosen(id) => { Ui.set-floating-size(id.to-float()); }
+        }
+    }
+    Setting {
+        name: "Hide it while Crafter is in front";
+        SwitchControl { label: "Hide the floating orb while Crafter is in front"; on: Ui.floating-hides; clicked => { Ui.set-floating-hides(!self.on); } }
+    }
+    Setting {
+        name: "Icon beside the clock";
+        note: "Shows what Crafter is doing, with a menu.";
+        SwitchControl { label: "Icon beside the clock"; on: Ui.tray; clicked => { Ui.set-tray(!self.on); } }
+    }
+    Setting {
+        name: "Keep running when the window closes";
+        note: "Crafter then stays beside the clock until you choose Exit there.";
+        SwitchControl { label: "Keep running when the window closes"; on: Ui.keep-running; clicked => { Ui.set-keep-running(!self.on); } }
+    }
+}
+
+component VaultSettings inherits Card {
+    pad: 14px;
+    Text { text: "Vault"; color: Theme.text; font-family: Theme.display; font-size: 17px; font-weight: 600; }
+    Rectangle { height: 8px; }
+    Setting {
+        name: "Vault folder";
+        note: Ui.vault-folder == "" ? "None. Crafter needs one to remember anything." : Ui.vault-folder + " · Crafter's own folder is " + Ui.vault-subtree;
+        Btn { text: Ui.vault-folder == "" ? "Choose" : "Change"; icon: "folder"; clicked => { Ui.change-vault(); } }
+    }
+    if Ui.vault-connected: Setting {
+        name: "Index";
+        note: Ui.vault-notes + " notes. Rebuilding reads every note again and changes none.";
+        Btn { text: Ui.vault-indexing ? "Working…" : "Rebuild index"; enabled: !Ui.vault-indexing; clicked => { Ui.rebuild-index(); } }
+    }
+}
+
+component Folders inherits Card {
+    pad: 14px;
+    Text { text: "Folders and Windows"; color: Theme.text; font-family: Theme.display; font-size: 17px; font-weight: 600; }
+    Rectangle { height: 8px; }
+    Setting {
+        name: "Project folder";
+        note: Ui.project-path == "" ? "None. It is where hive tasks and new terminals start." : Ui.project-path;
+        Btn { text: "Open a folder"; icon: "folder"; clicked => { Ui.open-folder(); } }
+    }
+    Setting {
+        name: "Permission";
+        note: "Opening a folder gives nobody permission to use it. It stays locked until you give it a zone, which Crafter offers when you open it.";
+    }
+}
+
+component Models inherits Card {
+    pad: 14px;
+    Text { text: "Models and effort"; color: Theme.text; font-family: Theme.display; font-size: 17px; font-weight: 600; }
+    Rectangle { height: 8px; }
+    Setting { name: "The hive"; note: Ui.hive-model + ". Change it in the message box, with the hive as the target. Scouts get the fastest model unless you choose one on their card."; }
+    Setting { name: Ui.assistant; note: Ui.herald-model + ". Change it in the message box, with " + Ui.assistant + " as the target."; }
+    for model in Ui.models: Setting {
+        name: model.label;
+        note: model.levels;
+        Btn { text: "Test"; label: "Test " + model.label; small: true; clicked => { Ui.check-model(model.id); } }
+    }
+}
+
+component Route inherits Card {
+    pad: 14px;
+    Text { text: "Model route"; color: Theme.text; font-family: Theme.display; font-size: 17px; font-weight: 600; }
+    Rectangle { height: 8px; }
+    Setting {
+        name: "New sessions send their requests to";
+        note: "OmniRoute is a gateway that you install and start yourself. It chooses the model itself: from its combo named crafter if there is one, else from its own free mix. Crafter never asks for a model that costs money. Effort does not apply there. Sessions that run already stay where they are.";
+        Segmented {
+            label: "Model route";
+            items: [{ id: "claude", label: "Claude" }, { id: "omniroute", label: "OmniRoute" }];
+            current: Ui.route;
+            chosen(id) => { Ui.set-route(id); }
+        }
+    }
+    Setting {
+        name: "Does it answer?";
+        note: "Sends one tiny request.";
+        Btn { text: "Test"; label: "Test the model route"; small: true; clicked => { Ui.check-model(""); } }
+    }
+}
+
+component About inherits VerticalLayout {
+    spacing: 16px;
+    alignment: start;
+    Card {
+        Text { text: "Crafter " + Ui.version; color: Theme.text; font-family: Theme.display; font-size: 18px; font-weight: 600; }
+        Text { text: "A private build. Everything stays on this PC."; color: Theme.muted; wrap: word-wrap; }
+        Rectangle { height: 10px; }
+        Text { text: "The orb is a port of the neural orb from OpenUltron (Apache License 2.0). The licences of all parts are in the NOTICE file next to the program."; color: Theme.muted; font-size: Theme.small; wrap: word-wrap; }
+    }
+    HorizontalLayout { alignment: start; Card { AboutSlint { preferred-width: 280px; preferred-height: 110px; } } }
+}
+
+export component SettingsPage inherits Rectangle {
+    private property <int> current;
+    HorizontalLayout {
+        padding: Ui.wide ? 24px : 16px;
+        spacing: 20px;
+        names := ScrollView {
+            width: Ui.narrow ? 170px : 220px;
+            content-width: self.visible-width;
+            content-height: list.preferred-height;
+            list := VerticalLayout {
+                width: names.visible-width - 12px;
+                x: 4px;
+                padding-top: 4px;
+                padding-bottom: 4px;
+                alignment: start;
+                for section[index] in Ui.settings-sections: item := Clickable {
+                    label: section.label;
+                    accessible-item-selected: index == root.current;
+                    height: 34px;
+                    ring-radius: 9px;
+                    clicked => { root.current = index; }
+                    Rectangle { border-radius: 9px; background: index == root.current ? Theme.wine-soft : item.hovered ? Theme.panel2 : transparent; }
+                    Text { x: 12px; width: parent.width - 24px; text: section.label; color: index == root.current ? Theme.text : Theme.muted; font-weight: 500; overflow: elide; vertical-alignment: center; }
+                }
+            }
+        }
+        content := ScrollView {
+            private property <string> id: Ui.settings-sections[root.current].id;
+            private property <bool> plain: self.id == "herald" || self.id == "claude" || self.id == "connections" || self.id == "pc" || self.id == "schedule" || self.id == "journal" || self.id == "performance" || self.id == "logs" || self.id == "extensions";
+            horizontal-stretch: 1;
+            content-width: self.visible-width;
+            content-height: max(self.visible-height, body.preferred-height);
+            body := VerticalLayout {
+                width: content.visible-width;
+                height: content.content-height;
+                padding-right: 12px;
+                if content.id == "appearance": VerticalLayout { alignment: start; Appearance { } }
+                if content.id == "about": About { }
+                if content.id == "models": VerticalLayout { alignment: start; Models { } }
+                if content.id == "route": VerticalLayout { alignment: start; Route { } }
+                if content.id == "keybinds": VerticalLayout { alignment: start; Keybinds { } }
+                if content.id == "background": VerticalLayout { alignment: start; Background { } }
+                if content.id == "vault": VerticalLayout { alignment: start; VaultSettings { } }
+                if content.id == "folders": VerticalLayout { alignment: start; spacing: 16px; Folders { } Sheet { page: "folders"; title: "Windows, backup and repair"; } }
+                if content.plain: VerticalLayout { alignment: start; Sheet { page: content.id; title: Ui.settings-sections[root.current].label; } }
+                if Ui.settings-sections[root.current].text != "": Card {
+                    pad: 14px;
+                    Text { text: Ui.settings-sections[root.current].label; color: Theme.text; font-family: Theme.display; font-size: 17px; font-weight: 600; }
+                    EmptyState { icon: "gear"; text: Ui.settings-sections[root.current].text; }
+                }
+            }
+        }
+    }
+}

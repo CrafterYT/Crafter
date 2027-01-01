@@ -1,0 +1,407 @@
+import { Theme, Tone } from "../theme.slint";
+import { Ui } from "../state.slint";
+import { Segment } from "../components/controls.slint";
+import { Icon, Btn, ButtonStyle, Clickable, Field, IconBtn } from "../components/controls.slint";
+import { ListView } from "std-widgets.slint";
+
+export struct TermTab { id: string, title: string, place: string, ended: bool }
+/// Text in one style, from column `col` on.
+export struct TermRun { col: int, cells: int, text: string, ink: color, paper: color, bold: bool, italic: bool, underline: bool }
+export struct TermRow { runs: [TermRun] }
+export struct TermCursor { shown: bool, col: int, line: int, cells: int, shape: string }
+
+/// The Terminal view: what the sessions do, and the shells of the user.
+export global Term {
+    in-out property <bool> open;             // Terminal instead of Chat
+    in property <[TermTab]> tabs;
+    in property <string> tab;                // empty: the output of Crafter
+    in property <[Segment]> shells;
+    /// Goes up when the keyboard should go to the shell.
+    in property <int> asked;
+    in-out property <bool> typing;           // the shell has the keyboard
+
+    // The shell in front
+    in property <[TermRow]> rows;
+    in property <TermCursor> cursor;
+    in property <int> scrolled;
+    in property <int> history;
+    in property <int> lines;
+
+    // The output
+    in property <[string]> output;
+    in property <int> longest: 80;           // characters
+    in property <[Segment]> agents;
+    in-out property <string> agent;          // empty: all
+    in-out property <string> search;
+    in-out property <bool> follow: true;
+    in property <bool> json;                 // as Claude Code reports it to Crafter
+    in property <string> waiting-id;
+    in property <string> waiting-text;
+    in property <bool> waiting-approval;
+
+    callback show-view(open: bool);
+    callback choose(tab: string);
+    callback new-tab(shell: string);
+    callback close-tab(tab: string);
+    callback resized(cols: int, rows: int);
+    callback typed(text: string, control: bool, alt: bool, shift: bool);
+    callback pasted(text: string);
+    callback wheel(lines: float, col: int, line: int);
+    callback select(clicks: int, col: int, line: int, right: bool);
+    callback select-to(col: int, line: int, right: bool);
+    callback selection() -> string;
+    callback to-herald();
+    callback changed-screen();
+    callback filter();
+    callback set-json(on: bool);
+    callback output-text() -> string;
+    callback save-output();
+
+    out property <color> back: #120D10;
+    out property <color> bar: #1A1317;
+    out property <color> border: #33262C;
+    out property <color> ink: #E9DDE1;
+    out property <color> faint: #8E8085;
+}
+
+component Clip inherits TextInput {
+    width: 0px;
+    height: 0px;
+    opacity: 0;
+    single-line: false;
+    accessible-role: none;
+    public function put(text: string) {
+        self.text = text;
+        self.select-all();
+        self.copy();
+        self.text = "";
+    }
+}
+
+component Tab inherits Clickable {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> on;
+    in property <bool> ended;
+    in property <bool> closes;
+    callback closed;
+    label: root.text;
+    accessible-role: tab;
+    height: 28px;
+    horizontal-stretch: 0;
+    ring-radius: 7px;
+    Rectangle { border-radius: 7px; background: root.on ? #33262C : root.hovered ? #251B20 : transparent; }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: root.closes ? 4px : 10px;
+        spacing: 7px;
+        VerticalLayout { alignment: center; Icon { name: root.icon; size: 13px; colorize: root.on ? Term.ink : Term.faint; } }
+        Text {
+            max-width: 170px;
+            text: root.text + (root.ended ? " (ended)" : "");
+            color: root.on ? Term.ink : Term.faint;
+            font-size: 12px;
+            font-weight: 600;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+        if root.closes: VerticalLayout {
+            alignment: center;
+            x := Clickable {
+                label: "Close " + root.text;
+                width: 20px;
+                height: 20px;
+                ring-radius: 5px;
+                clicked => { root.closed(); }
+                Rectangle { border-radius: 5px; background: x.hovered ? #4A3740 : transparent; Icon { name: "x"; size: 11px; colorize: Term.ink; } }
+            }
+        }
+    }
+}
+
+component Small inherits Clickable {
+    in property <string> text;
+    in property <bool> on;
+    label: root.text;
+    height: 26px;
+    horizontal-stretch: 0;
+    ring-radius: 7px;
+    Rectangle { border-radius: 7px; border-width: 1px; border-color: root.on ? Theme.cherry : Term.border; background: root.hovered ? #251B20 : transparent; }
+    HorizontalLayout {
+        padding-left: 9px;
+        padding-right: 9px;
+        Text { text: root.text; color: root.on ? #FFFFFF : Term.ink; font-size: 12px; font-weight: 600; vertical-alignment: center; }
+    }
+}
+
+component Shells inherits Clickable {
+    label: "New terminal tab";
+    width: 28px;
+    height: 28px;
+    ring-radius: 7px;
+    clicked => { list.show(); }
+    Rectangle { border-radius: 7px; background: root.hovered ? #33262C : transparent; Icon { name: "plus"; size: 14px; colorize: Term.ink; } }
+    list := PopupWindow {
+        y: 32px;
+        width: 190px;
+        height: Term.shells.length * 32px + 12px;
+        Rectangle {
+            background: Theme.panel;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.line2;
+            VerticalLayout {
+                padding: 6px;
+                for shell in Term.shells: option := Clickable {
+                    label: shell.label;
+                    ring-radius: 6px;
+                    clicked => { Term.new-tab(shell.id); }
+                    Rectangle { border-radius: 6px; background: option.hovered ? Theme.panel2 : transparent; }
+                    Text { x: 10px; text: shell.label; color: Theme.text; font-size: Theme.small; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+}
+
+/// Draws the cells of one shell and takes its keys.
+component Grid inherits FocusScope {
+    private property <length> cell-w: probe.preferred-width / 40;
+    private property <length> cell-h: round(probe.preferred-height / 1px) * 1px;
+    private property <int> cols: max(2, floor((self.width - 4px) / self.cell-w));
+    private property <int> lines: max(1, floor(self.height / self.cell-h));
+    private property <int> asked: Term.asked;
+    function report() { if (self.width > 40px && self.height > 20px) { Term.resized(self.cols, self.lines); } }
+    public function copy() -> bool {
+        clip.text = Term.selection();
+        if (clip.text == "") { return false; }
+        clip.select-all();
+        clip.copy();
+        clip.text = "";
+        true
+    }
+    public function paste() { clip.text = ""; clip.paste(); Term.pasted(clip.text); clip.text = ""; }
+    changed cols => { self.report(); }
+    changed lines => { self.report(); }
+    changed asked => { self.focus(); }
+    focus-gained => { Term.typing = true; }
+    focus-lost => { Term.typing = false; }
+    init => { self.report(); self.focus(); }
+    accessible-role: text-input;
+    accessible-label: "Terminal";
+    capture-key-pressed(event) => {
+        if (event.modifiers.control && event.modifiers.shift && (event.text == "c" || event.text == "C")) { self.copy(); return accept; }
+        if (event.modifiers.control && event.modifiers.shift && (event.text == "v" || event.text == "V")) { self.paste(); return accept; }
+        Term.typed(event.text, event.modifiers.control, event.modifiers.alt, event.modifiers.shift);
+        accept
+    }
+    probe := Text { text: "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM"; font-family: Theme.mono; font-size: 12.5px; opacity: 0; }
+    clip := Clip { }
+    for line[index] in Term.rows: Rectangle {
+        x: 0;
+        y: index * root.cell-h;
+        width: root.width;
+        height: root.cell-h;
+        for run in line.runs: Rectangle {
+            x: run.col * root.cell-w;
+            width: run.cells * root.cell-w;
+            height: root.cell-h;
+            background: run.paper;
+            Text {
+                x: 0;
+                text: run.text;
+                color: run.ink;
+                font-family: Theme.mono;
+                font-size: 12.5px;
+                font-weight: run.bold ? 700 : 400;
+                font-italic: run.italic;
+                wrap: no-wrap;
+            }
+            if run.underline: Rectangle { y: root.cell-h - 2px; height: 1px; background: run.ink; }
+        }
+    }
+    if Term.cursor.shown: Rectangle {
+        x: Term.cursor.col * root.cell-w;
+        y: Term.cursor.line * root.cell-h + (Term.cursor.shape == "underline" ? root.cell-h - 2px : 0px);
+        width: Term.cursor.shape == "line" ? 2px : Term.cursor.cells * root.cell-w;
+        height: Term.cursor.shape == "underline" ? 2px : root.cell-h;
+        background: !root.has-focus ? transparent : Term.cursor.shape == "block" ? #E9DDE180 : Term.ink;
+        border-width: root.has-focus ? 0px : 1px;
+        border-color: Term.faint;
+    }
+    if Term.scrolled > 0: Rectangle {
+        private property <float> all: Term.history + root.lines;
+        x: parent.width - 4px;
+        width: 3px;
+        border-radius: 2px;
+        background: Term.faint;
+        height: max(16px, parent.height * (root.lines / self.all));
+        y: (parent.height - self.height) * ((Term.history - Term.scrolled) / max(1, Term.history));
+    }
+    ContextMenuArea {
+        Menu {
+            MenuItem { title: "Copy"; activated => { root.copy(); } }
+            MenuItem { title: "Paste"; activated => { root.paste(); } }
+            MenuItem { title: "Send selection to the chat"; activated => { Term.to-herald(); } }
+        }
+        touch := TouchArea {
+            private property <int> clicks;
+            private property <int> at-col: floor(self.mouse-x / root.cell-w);
+            private property <int> at-line: floor(self.mouse-y / root.cell-h);
+            private property <bool> right: self.mouse-x / root.cell-w - self.at-col > 0.5;
+            mouse-cursor: text;
+            pointer-event(event) => {
+                if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                    root.focus();
+                    again.running = false;
+                    self.clicks = self.clicks >= 3 ? 1 : self.clicks + 1;
+                    again.running = true;
+                    Term.select(self.clicks, self.at-col, self.at-line, self.right);
+                }
+            }
+            moved => { if (self.pressed) { Term.select-to(self.at-col, self.at-line, self.right); } }
+            scroll-event(event) => { Term.wheel(event.delta-y / 20px, self.at-col, self.at-line); accept }
+        }
+    }
+    again := Timer { interval: 400ms; running: false; triggered => { self.running = false; touch.clicks = 0; } }
+}
+
+component Output inherits Rectangle {
+    private property <length> cell-w: probe.preferred-width / 40;
+    probe := Text { text: "MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM"; font-family: Theme.mono; font-size: 12.5px; opacity: 0; }
+    if Term.output.length == 0: Text {
+        text: Term.search != "" || Term.agent != "" ? "No line matches." : "Nothing yet. Everything the agents do appears here.";
+        color: Term.faint;
+        font-size: Theme.small;
+    }
+    list := ListView {
+        width: 100%;
+        height: 100%;
+        function to-end() { self.content-y = min(0px, self.visible-height - self.content-height); }
+        private property <bool> follow: Term.follow;
+        changed follow => { if (Term.follow) { self.to-end(); } }
+        changed content-height => { if (Term.follow) { self.to-end(); } }
+        changed visible-height => { if (Term.follow) { self.to-end(); } }
+        scrolled => { Term.follow = -self.content-y + self.visible-height > self.content-height - 30px; }
+        for line in Term.output: Rectangle {
+            width: max(list.visible-width, (Term.longest + 2) * root.cell-w);
+            height: 18px;
+            Text { x: 0; text: line; color: Term.ink; font-family: Theme.mono; font-size: 12.5px; vertical-alignment: center; }
+        }
+    }
+}
+
+export component TerminalPanel inherits Rectangle {
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Term.border;
+    background: Term.back;
+    clip: true;
+    clip := Clip { }
+    VerticalLayout {
+        Rectangle {
+            height: 42px;
+            background: Term.bar;
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 4px;
+                VerticalLayout { alignment: center; Tab { text: "Crafter output"; icon: "hive"; on: Term.tab == ""; clicked => { Term.choose(""); } } }
+                for tab in Term.tabs: VerticalLayout {
+                    alignment: center;
+                    Tab {
+                        text: tab.title;
+                        tip: tab.place;
+                        icon: "term";
+                        on: Term.tab == tab.id;
+                        ended: tab.ended;
+                        closes: true;
+                        clicked => { Term.choose(tab.id); }
+                        closed => { Term.close-tab(tab.id); }
+                    }
+                }
+                VerticalLayout { alignment: center; Shells { } }
+                Rectangle { horizontal-stretch: 1; }
+                if Term.tab != "": Text { text: "Your own shell. Zones do not apply here."; color: Term.faint; font-size: 12px; vertical-alignment: center; overflow: elide; }
+                if Term.tab == "": HorizontalLayout {
+                    alignment: end;
+                    spacing: 6px;
+                    if Term.agents.length > 1: VerticalLayout {
+                        alignment: center;
+                        filter := Small {
+                            text: Term.agent == "" ? "All agents" : Term.agent;
+                            clicked => { choices.show(); }
+                            choices := PopupWindow {
+                                y: 30px;
+                                width: 170px;
+                                height: Term.agents.length * 30px + 12px;
+                                Rectangle {
+                                    background: Theme.panel;
+                                    border-radius: 10px;
+                                    border-width: 1px;
+                                    border-color: Theme.line2;
+                                    VerticalLayout {
+                                        padding: 6px;
+                                        for agent in Term.agents: option := Clickable {
+                                            label: agent.label;
+                                            ring-radius: 6px;
+                                            clicked => { Term.agent = agent.id; Term.filter(); }
+                                            Rectangle { border-radius: 6px; background: option.hovered ? Theme.panel2 : transparent; }
+                                            Text { x: 10px; text: agent.label; color: Theme.text; font-size: Theme.small; vertical-alignment: center; }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 150px;
+                            height: 26px;
+                            border-radius: 7px;
+                            border-width: 1px;
+                            border-color: words.has-focus ? Theme.cherry : Term.border;
+                            clip: true;
+                            words := TextInput {
+                                x: 8px;
+                                width: parent.width - 16px;
+                                text <=> Term.search;
+                                color: Term.ink;
+                                font-size: 12px;
+                                vertical-alignment: center;
+                                accessible-label: "Search the output";
+                                edited => { Term.filter(); }
+                            }
+                            if words.text == "": Text { x: 8px; text: "Search"; color: Term.faint; font-size: 12px; }
+                        }
+                    }
+                    VerticalLayout { alignment: center; Small { text: "Follow"; on: Term.follow; clicked => { Term.follow = !Term.follow; } } }
+                    VerticalLayout { alignment: center; Small { text: "JSON"; on: Term.json; clicked => { Term.set-json(!Term.json); } } }
+                    VerticalLayout { alignment: center; Small { text: "Copy"; clicked => { clip.put(Term.output-text()); Ui.notify("Copied."); } } }
+                    VerticalLayout { alignment: center; Small { text: "Save"; clicked => { Term.save-output(); } } }
+                }
+            }
+        }
+        Rectangle { height: 1px; background: Term.border; }
+        Rectangle {
+            vertical-stretch: 1;
+            clip: true;
+            if Term.tab == "": Output { x: 12px; y: 6px; width: parent.width - 18px; height: parent.height - 12px; }
+            if Term.tab != "": Grid { x: 12px; y: 8px; width: parent.width - 20px; height: parent.height - 14px; }
+        }
+        if Term.waiting-id != "": Rectangle {
+            height: 44px;
+            background: #2A2114;
+            HorizontalLayout {
+                padding-left: 12px;
+                padding-right: 10px;
+                spacing: 8px;
+                Text { horizontal-stretch: 1; text: "Waiting for you: " + Term.waiting-text; color: #F2C14E; font-size: Theme.small; font-weight: 600; overflow: elide; vertical-alignment: center; }
+                if Term.waiting-approval: VerticalLayout { alignment: center; Small { text: "Approve once"; on: true; clicked => { Ui.decide(Term.waiting-id, "approve-once"); } } }
+                VerticalLayout { alignment: center; Small { text: "Deny"; clicked => { Ui.decide(Term.waiting-id, "deny"); } } }
+                VerticalLayout { alignment: center; Small { text: "Show details"; clicked => { Term.show-view(false); } } }
+            }
+        }
+    }
+}

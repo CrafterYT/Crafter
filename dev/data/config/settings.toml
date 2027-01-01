@@ -1,0 +1,8 @@
+# Development settings, used by debug builds started through cargo.
+# The scratch vault only. Never point this at a real vault.
+
+[vault]
+path = 'D:\Crafter-Scratch-Vault'
+
+[logs]
+level = "debug"

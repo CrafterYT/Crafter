@@ -1,0 +1,46 @@
+# Crafter's own jobs. In schedule.toml, a job with the same id replaces one of these, and
+# others are added. `at` is a time of the day, `days` leaves some out, `every_minutes`
+# repeats. `missed` is what happens when Crafter was closed: "skip" or "soon".
+
+[[job]]
+id = "brief"
+name = "Morning brief"
+task = "brief"
+at = "08:00"
+days = ["mon", "tue", "wed", "thu", "fri"]
+missed = "soon"
+
+[[job]]
+id = "triage"
+name = "Inbox triage"
+task = "triage"
+at = "12:30"
+on = false
+
+[[job]]
+id = "wrap"
+name = "Evening wrap"
+task = "wrap"
+at = "21:30"
+
+[[job]]
+id = "close"
+name = "Journal close"
+task = "close"
+at = "23:55"
+missed = "soon"
+
+[[job]]
+id = "review"
+name = "Weekly review"
+task = "review"
+at = "18:00"
+days = ["sun"]
+missed = "soon"
+
+[[job]]
+id = "purge"
+name = "Empty old trash"
+task = "purge"
+at = "13:00"
+missed = "soon"

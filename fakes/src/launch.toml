@@ -1,0 +1,52 @@
+[[item]]
+id = "w1"
+kind = "workspace"
+name = "Uni"
+items = ["a2", "f1", "s1"]
+keys = "Ctrl+Alt+1"
+global = true
+
+[[item]]
+id = "w2"
+kind = "workspace"
+name = "Notes"
+items = ["a3", "f1"]
+keys = "Ctrl+Alt+2"
+
+[[item]]
+id = "a1"
+kind = "app"
+name = "Visual Studio"
+target = "devenv.exe"
+
+[[item]]
+id = "a2"
+kind = "app"
+name = "VS Code"
+target = "Code.exe"
+keys = "Ctrl+Alt+V"
+
+[[item]]
+id = "a3"
+kind = "app"
+name = "Obsidian"
+target = "Obsidian.exe"
+
+[[item]]
+id = "f1"
+kind = "folder"
+name = "University"
+target = 'D:\Uni'
+
+[[item]]
+id = "s1"
+kind = "website"
+name = "GitHub"
+target = "https://github.com"
+
+[[item]]
+id = "c1"
+kind = "command"
+name = "Build and test"
+target = "cargo test"
+ask = true

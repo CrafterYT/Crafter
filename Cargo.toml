@@ -1,0 +1,95 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "bins/*", "fakes", "tests"]
+
+[workspace.package]
+version = "0.1.3"
+edition = "2024"
+rust-version = "1.101"
+license-file = "LICENSE"
+publish = false
+
+[workspace.dependencies]
+crafter-bridge = { path = "crates/crafter-bridge" }
+crafter-agents = { path = "crates/crafter-agents" }
+crafter-connect = { path = "crates/crafter-connect" }
+crafter-core = { path = "crates/crafter-core" }
+crafter-config = { path = "crates/crafter-config" }
+crafter-memory = { path = "crates/crafter-memory" }
+crafter-process = { path = "crates/crafter-process" }
+crafter-terminal = { path = "crates/crafter-terminal" }
+crafter-pc = { path = "crates/crafter-pc" }
+crafter-permissions = { path = "crates/crafter-permissions" }
+crafter-herald = { path = "crates/crafter-herald" }
+crafter-journal = { path = "crates/crafter-journal" }
+crafter-schedule = { path = "crates/crafter-schedule" }
+crafter-self = { path = "crates/crafter-self" }
+crafter-orchestration = { path = "crates/crafter-orchestration" }
+crafter-launch = { path = "crates/crafter-launch" }
+crafter-runtime = { path = "crates/crafter-runtime" }
+crafter-app = { path = "crates/crafter-app" }
+crafter-ui = { path = "crates/crafter-ui" }
+crafter-fakes = { path = "fakes" }
+
+alacritty_terminal = { version = "=0.26.0", default-features = false }
+async-trait = "=0.1.92"
+directories = "=6.0.0"
+futures-core = "=0.3.34"
+glow = "=0.18.0" # The version Slint draws with.
+jiff = { version = "=1.1.1", features = ["serde"] }
+notify = "=9.0.1"
+pulldown-cmark = { version = "=0.13.6", default-features = false }
+regex = "=1.13.2"
+rusqlite = { version = "=0.44.0", features = ["bundled", "cache"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "renderer-software", "accessibility", "system-tray", "unstable-winit-030"] }
+slint-build = "=1.19.1"
+i-slint-backend-testing = { version = "=1.19.1", features = ["renderer-software"] }
+png = "=0.18.1"
+proptest = "=1.12.0"
+tempfile = "=3.27.0"
+thiserror = "=2.0.24"
+tokio = { version = "=1.55.0", features = ["rt-multi-thread", "sync", "time", "macros"] }
+tokio-util = "=0.7.20"
+toml_edit = { version = "=0.25.22", features = ["serde"] }
+tracing = "=0.1.45"
+tracing-appender = "=0.2.6"
+tracing-subscriber = { version = "=0.3.24", features = ["json", "env-filter"] }
+ulid = "=3.0.0"
+windows = "=0.62.2"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+dbg_macro = "warn"
+todo = "warn"
+
+# Full debug information made the build folder grow to tens of gigabytes.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# Panics stay on unwind so the GUI can catch, log and show them.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true
+# Small first: the whole program has to fit in 35 MB. What draws every frame is made for speed.
+opt-level = "s"
+
+[profile.release.package]
+femtovg.opt-level = 3
+i-slint-core.opt-level = 3
+i-slint-renderer-femtovg.opt-level = 3
+rusqlite.opt-level = 3
+libsqlite3-sys.opt-level = 3
+alacritty_terminal.opt-level = 3
+vte.opt-level = 3

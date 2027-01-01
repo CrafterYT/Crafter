@@ -1,0 +1,194 @@
+import { Theme } from "../theme.slint";
+import { Ui } from "../state.slint";
+import { Icon, IconBtn, Segmented, Clickable, Chip } from "../components/controls.slint";
+import { FoundList } from "../shell/overlays.slint";
+import { SendButton, TargetSwitch } from "../pages/home.slint";
+
+component ModelPicker inherits Clickable {
+    label: "Model: " + Ui.model;
+    height: 28px;
+    ring-radius: 8px;
+    horizontal-stretch: 0;
+    clicked => { list.show(); }
+    Rectangle { border-radius: 8px; border-width: 1px; border-color: root.hovered ? Theme.line2 : Theme.line; background: Theme.panel; }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 6px;
+        VerticalLayout { alignment: center; Icon { name: "spark"; size: 13px; colorize: Theme.text; } }
+        Text { text: Ui.model; color: Theme.text; font-size: 12px; font-weight: 600; vertical-alignment: center; }
+        VerticalLayout { alignment: center; Icon { name: "chev"; size: 13px; } }
+    }
+    list := PopupWindow {
+        x: 0;
+        y: -(Ui.models.length * 32px + 16px);
+        width: 300px;
+        height: Ui.models.length * 32px + 12px;
+        Rectangle {
+            background: Theme.panel;
+            border-radius: 10px;
+            border-width: 1px;
+            border-color: Theme.line2;
+            VerticalLayout {
+                padding: 6px;
+                for model in Ui.models: option := Clickable {
+                    label: model.label;
+                    ring-radius: 6px;
+                    clicked => { Ui.set-model(model.id); }
+                    Rectangle { border-radius: 6px; background: option.hovered ? Theme.panel2 : transparent; }
+                    Text { x: 10px; text: model.label; color: Theme.text; font-size: Theme.small; font-weight: model.label == Ui.model ? 600 : 400; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+}
+
+export component Composer inherits VerticalLayout {
+    private property <bool> commands: Ui.slash.length > 0 && Ui.draft != "";
+    private property <int> picked;
+    private property <bool> stops: Ui.run-active && Ui.target == "hive";
+    /// What was sent last, for the arrow up.
+    private property <string> last;
+    private property <length> line: 38px;
+    callback stop-asked;
+    public function focus-input() { input.focus(); }
+    function submit() {
+        if (!Ui.draft.is-empty) {
+            root.last = Ui.draft;
+            Ui.send(Ui.draft, Ui.target);
+            Ui.draft = "";
+            Ui.typing("");
+        }
+    }
+    function fill(text: string) {
+        Ui.draft = text;
+        Ui.typing(text);
+        input.set-selection-offsets(100000, 100000);
+        input.focus();
+    }
+    padding-left: 24px;
+    padding-right: 24px;
+    padding-bottom: 14px;
+    spacing: 8px;
+    vertical-stretch: 0;
+
+    HorizontalLayout {
+        alignment: center;
+        box := Rectangle {
+            width: min(780px, root.width - 48px);
+            height: edge.preferred-height;
+            background: Theme.panel;
+            border-radius: 20px;
+            border-width: 1px;
+            border-color: input.has-focus ? Theme.cherry : Theme.line2;
+            drop-shadow-blur: 50px;
+            drop-shadow-offset-y: 18px;
+            drop-shadow-color: Theme.shadow;
+            edge := VerticalLayout {
+                padding: 10px;
+                padding-left: 12px;
+                padding-right: 12px;
+                padding-bottom: 8px;
+                spacing: 6px;
+                scroll := Flickable {
+                    height: clamp(input.preferred-height, 24px, 200px) + 8px;
+                    content-width: self.width;
+                    content-height: input.preferred-height + 8px;
+                    interactive: input.preferred-height > 200px;
+                    input := TextInput {
+                        x: 4px;
+                        y: 4px;
+                        width: parent.width - 8px;
+                        height: max(self.preferred-height, 24px);
+                        text <=> Ui.draft;
+                        color: Theme.text;
+                        font-size: Theme.prose-size;
+                        wrap: word-wrap;
+                        single-line: false;
+                        selection-background-color: Theme.cherry;
+                        selection-foreground-color: Theme.on-accent;
+                        accessible-role: text-input;
+                        accessible-label: "Message";
+                        accessible-placeholder-text: hint.text;
+                        edited => { root.picked = 0; Ui.typing(self.text); }
+                        cursor-position-changed(at) => {
+                            if (at.y + scroll.content-y < 0px) { scroll.content-y = -at.y; }
+                            if (at.y + 24px + scroll.content-y > scroll.height) { scroll.content-y = scroll.height - at.y - 24px; }
+                        }
+                        key-pressed(event) => {
+                            if (root.commands) {
+                                if (event.text == Key.DownArrow) { root.picked = min(root.picked + 1, Ui.slash.length - 1); return accept; }
+                                if (event.text == Key.UpArrow) { root.picked = max(root.picked - 1, 0); return accept; }
+                                if (event.text == Key.Tab) { root.fill(Ui.slash[root.picked].id + " "); return accept; }
+                                if (event.text == Key.Return && Ui.draft != Ui.slash[root.picked].id) { root.fill(Ui.slash[root.picked].id); return accept; }
+                                if (event.text == Key.Escape) { Ui.typing(""); return accept; }
+                            }
+                            if (event.text == Key.UpArrow && Ui.draft == "" && root.last != "") { root.fill(root.last); return accept; }
+                            if (event.text == Key.Return && !event.modifiers.shift) { root.submit(); return accept; }
+                            reject
+                        }
+                    }
+                    hint := Text {
+                        x: 4px;
+                        y: 4px;
+                        visible: Ui.draft == "";
+                        text: Ui.target == "herald" ? "Message " + Ui.assistant : Ui.run-active ? "The hive is working. Talk to " + Ui.assistant + " any time." : "Give the hive a task";
+                        color: Theme.faint;
+                        font-size: Theme.prose-size;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    VerticalLayout { alignment: center; TargetSwitch { } }
+                    if Ui.project != "": VerticalLayout { alignment: center; Chip { text: Ui.project; tip: Ui.project-path; icon: "folder"; clicked => { Ui.go("launch"); } } }
+                    VerticalLayout { alignment: center; IconBtn { label: "Attach a file"; icon: "clip"; icon-size: 15px; clicked => { Ui.notify("Attaching files arrives with permissions."); } } }
+                    Rectangle { horizontal-stretch: 1; }
+                    if Ui.target == "hive": VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            height: 28px;
+                            border-radius: 14px;
+                            background: Theme.green-soft;
+                            HorizontalLayout {
+                                padding-left: 10px; padding-right: 10px; spacing: 6px;
+                                VerticalLayout { alignment: center; Icon { name: "db"; size: 13px; colorize: Theme.green; } }
+                                Text { text: "Memory first"; color: Theme.green; font-size: 12px; font-weight: 600; vertical-alignment: center; }
+                            }
+                        }
+                    }
+                    SendButton { stops: root.stops; clicked => { if (root.stops) { root.stop-asked(); } else { root.submit(); } } }
+                }
+            }
+            if root.commands: Rectangle {
+                y: -self.height - 8px;
+                height: shown.height + 12px;
+                background: Theme.panel;
+                border-radius: 12px;
+                border-width: 1px;
+                border-color: Theme.line2;
+                clip: true;
+                shown := Flickable {
+                    private property <length> at: root.picked * root.line;
+                    y: 6px;
+                    height: min(menu.height, 8 * root.line);
+                    content-height: menu.height;
+                    changed at => { self.content-y = clamp(self.content-y, self.height - self.at - root.line, -self.at); }
+                    menu := FoundList { items: Ui.slash; current: root.picked; picked(id) => { root.fill(id + " "); } }
+                }
+            }
+        }
+    }
+    if Ui.models.length > 0: HorizontalLayout {
+        alignment: center;
+        HorizontalLayout {
+            width: box.width;
+            spacing: 10px;
+            Text { text: Ui.target == "herald" ? Ui.assistant : "Hive"; color: Theme.faint; font-size: 12px; vertical-alignment: center; }
+            VerticalLayout { alignment: center; ModelPicker { } }
+            Text { text: "Effort"; color: Theme.faint; font-size: 12px; vertical-alignment: center; }
+            Segmented { label: "Effort"; items: Ui.efforts; current: Ui.effort; chosen(id) => { Ui.set-effort(id); } }
+            Text { text: Ui.model-note; color: Ui.model-note-warns ? Theme.yellow : Theme.faint; font-size: 11.5px; horizontal-alignment: right; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+        }
+    }
+    Text { text: "Enter to send, Shift+Enter for a new line, / for commands, Tab to complete one."; color: Theme.faint; font-size: 11.5px; horizontal-alignment: center; overflow: elide; }
+}

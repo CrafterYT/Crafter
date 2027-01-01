@@ -1,0 +1,457 @@
+import { Theme, Tone } from "../theme.slint";
+import { Icons } from "../icons.slint";
+
+export component Icon inherits Image {
+    in property <string> name;
+    in property <length> size: 18px;
+    source: Icons.get(root.name);
+    width: root.size;
+    height: root.size;
+    colorize: Theme.muted;
+    accessible-role: none;
+}
+
+/// Everything the user can press: pointer, keyboard, focus ring and accessible action.
+export component Clickable {
+    in property <string> label;
+    in property <string> tip;
+    in property <bool> enabled: true;
+    in property <length> ring-radius: 10px;
+    in property <bool> tab-stop: true;
+    out property <bool> hovered: touch.has-hover;
+    out property <bool> pressed: touch.pressed;
+    callback clicked;
+    callback key(event: KeyEvent) -> EventResult;
+    key(event) => { reject }
+
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    forward-focus: scope;
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    @children
+    scope := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        focus-on-tab-navigation: root.tab-stop;
+        key-pressed(event) => {
+            if (event.text == Key.Return || event.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            root.key(event)
+        }
+    }
+    if scope.has-focus: Rectangle {
+        x: -4px;
+        y: -4px;
+        width: parent.width + 8px;
+        height: parent.height + 8px;
+        border-width: 2px;
+        border-color: Theme.cherry;
+        border-radius: root.ring-radius + 4px;
+    }
+}
+
+component Tip inherits Rectangle {
+    in property <string> text;
+    background: Theme.panel3;
+    border-width: 1px;
+    border-color: Theme.line2;
+    border-radius: 8px;
+    HorizontalLayout {
+        padding: 5px;
+        padding-left: 9px;
+        padding-right: 9px;
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: 12px;
+        }
+    }
+}
+
+export enum ButtonStyle { plain, primary, danger, go }
+
+export component Btn inherits Clickable {
+    in property <string> text;
+    in property <string> icon;
+    in property <ButtonStyle> style;
+    in property <bool> small;
+    private property <color> ink: style == ButtonStyle.primary ? Theme.on-accent
+        : style == ButtonStyle.danger ? Theme.red : style == ButtonStyle.go ? Theme.green : Theme.text;
+
+    label: root.text;
+    ring-radius: 9px;
+    opacity: root.enabled ? 1 : 0.45;
+    height: root.small ? 28px : 32px;
+    horizontal-stretch: 0;
+
+    Rectangle {
+        border-radius: 9px;
+        border-width: 1px;
+        border-color: root.style == ButtonStyle.primary ? self.background
+            : root.style != ButtonStyle.plain ? root.ink : root.hovered ? Theme.faint : Theme.line2;
+        background: root.style == ButtonStyle.primary
+            ? (root.pressed ? Theme.cherry-press : root.hovered ? Theme.cherry-hover : Theme.cherry)
+            : root.style == ButtonStyle.danger ? (root.hovered ? Theme.red-soft : transparent)
+            : root.style == ButtonStyle.go ? (root.hovered ? Theme.green-soft : transparent) : Theme.panel;
+        animate background, border-color { duration: Theme.hover; }
+    }
+    HorizontalLayout {
+        padding-left: root.small ? 10px : 13px;
+        padding-right: root.small ? 10px : 13px;
+        spacing: 7px;
+        alignment: center;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Icon { name: root.icon; size: root.small ? 13px : 15px; colorize: root.ink; }
+        }
+        Text {
+            text: root.text;
+            color: root.ink;
+            font-size: root.small ? 12px : 12.5px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component IconBtn inherits Clickable {
+    in property <string> icon;
+    in property <length> icon-size: 18px;
+    width: 34px;
+    height: 34px;
+    Rectangle {
+        border-radius: 10px;
+        background: root.hovered ? Theme.panel2 : transparent;
+        animate background { duration: Theme.hover; }
+        Icon { name: root.icon; size: root.icon-size; colorize: root.hovered ? Theme.text : Theme.muted; }
+    }
+    Tooltip { Tip { text: root.label; } }
+}
+
+export component Chip inherits Clickable {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> done;
+    label: root.text;
+    enabled: !root.done;
+    ring-radius: 15px;
+    height: 30px;
+    horizontal-stretch: 0;
+    opacity: root.done ? 0.55 : 1;
+    Rectangle {
+        border-radius: 15px;
+        border-width: 1px;
+        border-color: root.hovered ? Theme.cherry : Theme.line2;
+        background: Theme.panel2;
+        animate border-color { duration: Theme.hover; }
+    }
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 7px;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Icon { name: root.icon; size: 13px; colorize: Theme.text; }
+        }
+        Text { text: root.text; color: Theme.text; font-size: Theme.small; font-weight: 600; vertical-alignment: center; }
+    }
+    if root.tip != "": Rectangle { Tooltip { Tip { text: root.tip; } } }
+}
+
+export component Tag inherits Rectangle {
+    in property <string> text;
+    in property <Tone> tone;
+    height: 20px;
+    border-radius: 10px;
+    background: Theme.soft(root.tone);
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        Text { text: root.text; color: Theme.tone(root.tone); font-size: 11px; font-weight: 700; vertical-alignment: center; }
+    }
+}
+
+export component Dot inherits Rectangle {
+    in property <Tone> tone;
+    in property <bool> halo;
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    background: root.tone == Tone.none ? Theme.faint : root.tone == Tone.cherry ? Theme.cherry : Theme.tone(root.tone);
+    if root.halo: Rectangle {
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: Theme.cherry-soft;
+    }
+}
+
+export component HexAvatar inherits Rectangle {
+    in property <string> kind;
+    in property <string> short;
+    in property <length> size: 28px;
+    in property <color> fill: Theme.role(root.kind);
+    in property <color> ink: Theme.on-accent;
+    in property <brush> outline: transparent;
+    in property <float> font-scale: 0.375;
+    width: root.size;
+    height: root.size;
+    accessible-role: none;
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 28;
+        viewbox-height: 28;
+        fill: root.fill;
+        stroke: root.outline;
+        stroke-width: root.outline == transparent ? 0px : 3px;
+        commands: "M14 1 L25.26 7.5 L25.26 20.5 L14 27 L2.74 20.5 L2.74 7.5 Z";
+    }
+    Text { text: root.short; color: root.ink; font-size: root.size * root.font-scale; font-weight: 700; }
+}
+
+export component SwitchControl inherits Clickable {
+    in property <bool> on;
+    width: 34px;
+    height: 20px;
+    accessible-role: switch;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    Rectangle {
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: root.on ? Theme.cherry : Theme.line2;
+        background: root.on ? Theme.cherry : Theme.panel3;
+        Rectangle {
+            x: root.on ? 17px : 3px;
+            y: 3px;
+            width: 14px;
+            height: 14px;
+            border-radius: 7px;
+            background: root.on ? Theme.on-accent : Theme.faint;
+            animate x { duration: Theme.panel-move; }
+        }
+    }
+}
+
+export struct Segment { id: string, label: string, dimmed: bool, tip: string }
+
+/// Pick one of a few. Arrow keys move the choice.
+export component Segmented {
+    in property <string> label;
+    in property <[Segment]> items;
+    in property <string> current;
+    in property <bool> accent: true;
+    in property <length> pad: 10px;
+    callback chosen(id: string);
+    accessible-role: radio-group;
+    accessible-label: root.label;
+    height: 32px;
+    horizontal-stretch: 0;
+    Rectangle { border-radius: 9px; border-width: 1px; border-color: Theme.line2; background: Theme.panel2; }
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 2px;
+        for item[index] in root.items: segment := Clickable {
+            private property <bool> on: item.id == root.current;
+            label: item.label;
+            accessible-role: radio-button;
+            accessible-checkable: true;
+            accessible-checked: self.on;
+            ring-radius: 7px;
+            tab-stop: self.on;
+            clicked => { root.chosen(item.id); }
+            key(event) => {
+                if (event.text == Key.LeftArrow && index > 0) {
+                    root.chosen(root.items[index - 1].id);
+                    return accept;
+                }
+                if (event.text == Key.RightArrow && index < root.items.length - 1) {
+                    root.chosen(root.items[index + 1].id);
+                    return accept;
+                }
+                reject
+            }
+            // The choice can move by keyboard; the focus follows it.
+            changed on => { if (self.on && root.moving) { self.focus(); } }
+            opacity: item.dimmed ? 0.5 : 1;
+            Rectangle {
+                border-radius: 7px;
+                background: segment.on ? (root.accent ? Theme.cherry : Theme.panel) : transparent;
+            }
+            HorizontalLayout {
+                padding-left: root.pad;
+                padding-right: root.pad;
+                Text {
+                    text: item.label;
+                    color: segment.on ? (root.accent ? Theme.on-accent : Theme.text) : Theme.muted;
+                    font-size: 12px;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+            }
+            if item.dimmed: Rectangle { height: 1px; width: parent.width - 2 * root.pad + 4px; background: Theme.muted; }
+            if item.tip != "": Rectangle { Tooltip { Tip { text: item.tip; } } }
+        }
+    }
+    private property <bool> moving: true;
+}
+
+/// A line with a knob. Arrow keys move it too.
+export component SliderControl inherits FocusScope {
+    in property <string> label;
+    in property <float> maximum: 100;
+    in-out property <float> value;
+    callback moved(value: float);
+    callback released(value: float);
+    width: 200px;
+    height: 24px;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: round(root.value);
+    accessible-value-minimum: 0;
+    accessible-value-maximum: root.maximum;
+    accessible-value-step: 1;
+    accessible-action-increment => { root.step(1); }
+    accessible-action-decrement => { root.step(-1); }
+    accessible-action-set-value(value) => { root.move-to(value.to-float()); root.released(root.value); }
+    function move-to(to: float) {
+        root.value = clamp(round(to), 0, root.maximum);
+        root.moved(root.value);
+    }
+    function step(by: float) { root.move-to(root.value + by); root.released(root.value); }
+    key-pressed(event) => {
+        if (event.text == Key.LeftArrow || event.text == Key.DownArrow) { root.step(-1); return accept; }
+        if (event.text == Key.RightArrow || event.text == Key.UpArrow) { root.step(1); return accept; }
+        reject
+    }
+    private property <length> reach: root.width - knob.width;
+    Rectangle { y: (parent.height - self.height) / 2; height: 4px; border-radius: 2px; background: Theme.panel3; }
+    Rectangle { x: 0; y: (parent.height - self.height) / 2; width: knob.x + 8px; height: 4px; border-radius: 2px; background: Theme.cherry; }
+    knob := Rectangle {
+        x: root.reach * (root.value / root.maximum);
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: Theme.cherry;
+        border-width: root.has-focus ? 2px : 0px;
+        border-color: Theme.text;
+    }
+    touch := TouchArea {
+        function follow() { root.move-to((self.mouse-x - knob.width / 2) / root.reach * root.maximum); }
+        moved => { self.follow(); }
+        pointer-event(event) => {
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) { root.focus(); self.follow(); }
+            if (event.button == PointerEventButton.left && event.kind == PointerEventKind.up) { root.released(root.value); }
+        }
+    }
+}
+
+export component LinkText inherits Clickable {
+    in property <string> text;
+    label: root.text;
+    ring-radius: 4px;
+    horizontal-stretch: 0;
+    Text {
+        text: root.text;
+        color: root.hovered ? Theme.cherry-hover : Theme.cherry-text;
+        font-size: Theme.small;
+        font-weight: 600;
+        vertical-alignment: center;
+    }
+    min-width: words.preferred-width;
+    min-height: words.preferred-height;
+    words := Text { text: root.text; font-size: Theme.small; font-weight: 600; visible: false; }
+}
+
+export component Field inherits Rectangle {
+    in property <string> label;
+    in property <string> placeholder;
+    in property <length> text-size: Theme.body;
+    in property <bool> bare;
+    in property <bool> secret;
+    in-out property <string> text <=> input.text;
+    out property <bool> has-focus: input.has-focus;
+    callback accepted(text: string);
+    callback edited(text: string);
+    callback key(event: KeyEvent) -> EventResult;
+    key(event) => { reject }
+    forward-focus: input;
+    height: 32px;
+    border-radius: 8px;
+    border-width: root.bare ? 0px : 1px;
+    border-color: input.has-focus ? Theme.cherry : Theme.line2;
+    background: root.bare ? transparent : Theme.panel;
+    clip: true;
+    TouchArea { mouse-cursor: MouseCursor.text; clicked => { input.focus(); } }
+    HorizontalLayout {
+        padding-left: root.bare ? 0px : 10px;
+        padding-right: root.bare ? 0px : 10px;
+        input := TextInput {
+            font-size: root.text-size;
+            color: Theme.text;
+            selection-background-color: Theme.cherry;
+            selection-foreground-color: Theme.on-accent;
+            vertical-alignment: center;
+            single-line: true;
+            input-type: root.secret ? InputType.password : InputType.text;
+            accessible-role: text-input;
+            accessible-label: root.label;
+            accessible-placeholder-text: root.placeholder;
+            accepted => { root.accepted(self.text); }
+            edited => { root.edited(self.text); }
+            key-pressed(event) => { root.key(event) }
+        }
+    }
+    if input.text == "" && input.preedit-text == "": Text {
+        x: root.bare ? 0px : 10px;
+        width: parent.width - self.x;
+        text: root.placeholder;
+        color: Theme.faint;
+        font-size: root.text-size;
+        overflow: elide;
+        vertical-alignment: center;
+    }
+}
+
+/// Shows a shortcut and starts recording a new one.
+export component KeysButton inherits Clickable {
+    in property <string> owner;
+    in property <string> name;
+    in property <string> keys;
+    in property <bool> recording;
+    private property <string> text: root.recording ? "Press keys…" : root.keys == "" ? "Add shortcut" : root.keys;
+    label: root.name + ": " + root.text;
+    tip: "Change this shortcut";
+    ring-radius: 6px;
+    height: 26px;
+    horizontal-stretch: 0;
+    Rectangle {
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: root.recording || root.hovered ? Theme.cherry : Theme.line2;
+        background: Theme.panel2;
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        Text {
+            text: root.text;
+            color: root.recording ? Theme.cherry-text : root.keys == "" ? Theme.muted : Theme.text;
+            font-family: root.keys == "" ? Theme.font : Theme.mono;
+            font-size: 11.5px;
+            vertical-alignment: center;
+        }
+    }
+}

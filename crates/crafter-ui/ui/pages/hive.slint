@@ -1,0 +1,284 @@
+import { Theme, Tone } from "../theme.slint";
+import { Ui, AgentRow, FileRow } from "../state.slint";
+import { Icon, Btn, Tag, Dot, HexAvatar, Clickable, Field, LinkText } from "../components/controls.slint";
+import { Card, CardTitle, ProgressLine, StepMark, SectionLabel, EmptyState, Quiet, Divider } from "../components/blocks.slint";
+import { ScrollView, ListView } from "std-widgets.slint";
+
+/// King in the centre and up to six agents around it.
+component HiveMap inherits Rectangle {
+    private property <[{ x: float, y: float }]> cells: [
+        { x: 0, y: 0 }, { x: 0, y: -1 }, { x: 0.87, y: -0.5 }, { x: 0.87, y: 0.5 },
+        { x: 0, y: 1 }, { x: -0.87, y: 0.5 }, { x: -0.87, y: -0.5 },
+    ];
+    height: 118px;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Theme.line;
+    background: Theme.panel;
+    accessible-role: image;
+    accessible-label: "The hive: King and " + max(0, Ui.agents.length - 1) + " agents";
+    for cell[index] in root.cells: spot := Rectangle {
+        private property <bool> filled: index < Ui.agents.length;
+        private property <AgentRow> agent: Ui.agents[index];
+        private property <bool> solid: self.agent.state == "working" || self.agent.role == "king";
+        x: parent.width / 2 + cell.x * 36px - self.width / 2;
+        y: parent.height / 2 + cell.y * 36px - self.height / 2;
+        width: 40px;
+        height: 40px;
+        if spot.filled: HexAvatar {
+            size: 40px;
+            kind: spot.agent.role;
+            short: spot.agent.short;
+            fill: spot.solid ? Theme.role(spot.agent.role) : Theme.panel3;
+            ink: spot.solid ? Theme.on-accent : Theme.muted;
+            outline: spot.agent.state == "waiting" ? Theme.yellow : spot.agent.state == "stopped" || spot.agent.state == "error" ? Theme.red : transparent;
+            font-scale: 0.27;
+            opacity: spot.agent.state == "paused" ? 0.5 : 1;
+        }
+        if !spot.filled: Path {
+            width: 40px; height: 40px; viewbox-width: 28; viewbox-height: 28;
+            stroke: Theme.line2; stroke-width: 1px;
+            commands: "M14 1 L25.26 7.5 L25.26 20.5 L14 27 L2.74 20.5 L2.74 7.5 Z";
+        }
+    }
+}
+
+component AgentCard inherits Clickable {
+    in property <AgentRow> agent;
+    private property <bool> open;
+    label: root.agent.name + ", " + root.agent.state-label + ". " + root.agent.task;
+    accessible-expandable: true;
+    accessible-expanded: root.open;
+    ring-radius: 12px;
+    clicked => { root.open = !root.open; }
+    Card {
+        pad: 12px;
+        border-color: root.hovered ? Theme.line2 : Theme.line;
+        VerticalLayout {
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 10px;
+                VerticalLayout { alignment: center; HexAvatar { kind: root.agent.role; short: root.agent.short; size: 32px; font-scale: 0.33; } }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Text { text: root.agent.name; color: Theme.text; font-weight: 600; overflow: elide; }
+                    Text { text: root.agent.subtitle; color: Theme.faint; font-size: 12px; wrap: word-wrap; }
+                }
+                VerticalLayout { alignment: center; Tag { text: root.agent.state-label; tone: root.agent.tone; } }
+            }
+            Text { text: root.agent.task == "" ? "No task" : root.agent.task; color: Theme.muted; font-size: Theme.small; wrap: word-wrap; max-lines: 2; overflow: elide; }
+            ProgressLine { value: root.agent.progress; tone: root.agent.bar; }
+            HorizontalLayout {
+                spacing: 10px;
+                if root.agent.elapsed != "": Text { text: root.agent.elapsed; color: Theme.faint; font-size: 11.5px; }
+                Text { text: root.agent.tokens; color: Theme.faint; font-size: 11.5px; horizontal-stretch: 1; }
+                if root.agent.lock != "": Icon { name: "shield"; size: 13px; colorize: Theme.yellow; }
+                if root.agent.lock != "": Text { text: root.agent.lock; color: Theme.yellow; font-size: 11.5px; font-weight: 600; }
+            }
+            if root.agent.looping: Text { text: "Looping? It repeated one call three times."; color: Theme.yellow; font-size: 11.5px; }
+            if root.open: Rectangle {
+                background: Theme.panel2;
+                border-radius: 8px;
+                VerticalLayout { padding: 8px; Text { text: root.agent.log == "" ? "No log yet" : root.agent.log; color: Theme.muted; font-family: Theme.mono; font-size: 11.5px; wrap: char-wrap; } }
+            }
+            if root.open && root.agent.works: HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Btn {
+                    text: root.agent.state == "paused" ? "Resume" : "Pause";
+                    small: true;
+                    clicked => { Ui.control-agent(root.agent.id, root.agent.state == "paused" ? "resume" : "pause"); }
+                }
+                Btn { text: "Stop"; small: true; clicked => { Ui.control-agent(root.agent.id, "stop"); } }
+            }
+            if root.open && root.agent.role != "king" && Ui.models.length > 0: VerticalLayout {
+                spacing: 4px;
+                Text { text: "Model from its next task on"; color: Theme.faint; font-size: 11.5px; }
+                HorizontalLayout {
+                    spacing: 12px;
+                    alignment: start;
+                    LinkText { text: root.agent.model == "" ? "✓ King chooses" : "King chooses"; label: "Let King choose the model of " + root.agent.name; clicked => { Ui.set-agent-model(root.agent.id, ""); } }
+                    for model in Ui.models: LinkText { text: root.agent.model == model.id ? "✓ " + model.label : model.label; label: model.label + " for " + root.agent.name; clicked => { Ui.set-agent-model(root.agent.id, model.id); } }
+                }
+            }
+        }
+    }
+    min-height: 100px;
+}
+
+component AgentsColumn inherits ScrollView {
+    content-width: self.visible-width;
+    content-height: column.preferred-height;
+    column := VerticalLayout {
+        width: root.visible-width;
+        padding: 16px;
+        spacing: 10px;
+        alignment: start;
+        SectionLabel { text: "AGENTS"; }
+        HiveMap { }
+        HorizontalLayout {
+            spacing: 8px;
+            HexAvatar { kind: "herald"; short: "He"; size: 20px; font-scale: 0.45; }
+            Text { text: Ui.assistant + " · " + Ui.herald-state + " · own lane"; color: Theme.muted; font-size: Theme.small; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+        }
+        for agent in Ui.agents: AgentCard { agent: agent; }
+        if Ui.agents.length == 0: Quiet { text: "No agents yet."; }
+    }
+}
+
+component RunColumn inherits ScrollView {
+    content-width: self.visible-width;
+    content-height: max(self.visible-height, column.preferred-height);
+    column := VerticalLayout {
+        width: root.visible-width;
+        height: root.content-height;
+        if Ui.run-title == "": EmptyState { icon: "hive"; text: "No run yet. Give the hive a task from Chat or Home."; action: "Open chat"; acted => { Ui.go("chat"); } }
+        if Ui.run-title != "": VerticalLayout {
+            alignment: start;
+            padding: 16px;
+            spacing: 12px;
+            HorizontalLayout {
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    Text { text: Ui.run-title; color: Theme.text; font-family: Theme.display; font-size: 18px; font-weight: 600; overflow: elide; }
+                    Text { text: Ui.run-note; color: Theme.muted; overflow: elide; }
+                }
+                VerticalLayout { alignment: center; Btn { text: "Open in chat"; small: true; clicked => { Ui.go("chat"); } } }
+            }
+            Card {
+                CardTitle { icon: "flag"; text: "Plan"; }
+                for step in Ui.plan: HorizontalLayout {
+                    height: 26px;
+                    spacing: 9px;
+                    VerticalLayout { alignment: center; StepMark { state: step.mark; } }
+                    VerticalLayout { alignment: center; Rectangle { width: 10px; height: 10px; border-radius: 3px; background: Theme.role(step.role); } }
+                    Text { text: step.text; color: Theme.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                }
+                if Ui.plan.length == 0: Quiet { text: "King has not planned this yet."; }
+            }
+            Card {
+                CardTitle { icon: "clock"; text: "Timeline"; }
+                for entry[index] in Ui.timeline: VerticalLayout {
+                    if index > 0: Divider { }
+                    HorizontalLayout {
+                        height: 27px;
+                        spacing: 10px;
+                        Text { text: entry.time; width: 58px; color: Theme.faint; font-family: Theme.mono; font-size: 11.5px; vertical-alignment: center; }
+                        VerticalLayout { alignment: center; Rectangle { width: 10px; height: 10px; border-radius: 3px; background: Theme.role(entry.role); } }
+                        Text { text: entry.text; color: Theme.text; font-size: Theme.small; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component FileView inherits Rectangle {
+    in property <FileRow> file;
+    height: 46px;
+    border-radius: 9px;
+    background: touch.has-hover ? Theme.panel2 : transparent;
+    touch := TouchArea { }
+    accessible-role: list-item;
+    accessible-label: root.file.name + ", " + root.file.state-label + ", " + root.file.zone-label;
+    HorizontalLayout {
+        padding: 8px;
+        spacing: 9px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle { width: 30px; height: 20px; border-radius: 5px; background: Theme.file-type(root.file.ext); Text { text: root.file.ext.to-uppercase(); color: Theme.on-accent; font-size: 9.5px; font-weight: 800; } }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text { text: root.file.name; color: Theme.text; font-size: Theme.small; overflow: elide; }
+            Text { text: root.file.folder; color: Theme.faint; font-family: Theme.mono; font-size: 11px; overflow: elide; }
+        }
+        VerticalLayout { alignment: center; Dot { tone: root.file.zone; } }
+        VerticalLayout { alignment: center; Tag { text: root.file.state-label; tone: root.file.tone; } }
+    }
+    Tooltip {
+        Rectangle {
+            background: Theme.panel3; border-width: 1px; border-color: Theme.line2; border-radius: 8px;
+            HorizontalLayout { padding: 6px; padding-left: 9px; padding-right: 9px; Text { text: root.file.detail; color: Theme.text; font-size: 12px; } }
+        }
+    }
+}
+
+component FilesColumn inherits VerticalLayout {
+    padding: 16px;
+    spacing: 8px;
+    HorizontalLayout {
+        spacing: 6px;
+        SectionLabel { text: "FILES"; }
+        Text { text: Ui.files-tracked + " tracked"; color: Theme.faint; font-size: Theme.tiny; vertical-alignment: center; horizontal-stretch: 1; }
+    }
+    for group in [
+        [{ id: "all", label: "All", at: 0 }, { id: "in-use", label: "In use", at: 1 }, { id: "creating", label: "Creating", at: 2 }],
+        [{ id: "planned", label: "Planned", at: 3 }, { id: "needs", label: "Needs you", at: 4 }, { id: "done", label: "Done", at: 5 }],
+    ]: HorizontalLayout {
+        alignment: start;
+        spacing: 4px;
+        for filter in group: choice := Clickable {
+            private property <bool> on: Ui.file-filter == filter.id;
+            label: filter.label + " " + Ui.file-counts[filter.at];
+            height: 26px;
+            ring-radius: 7px;
+            clicked => { Ui.file-filter = filter.id; Ui.filter-files(); }
+            Rectangle { border-radius: 7px; border-width: 1px; border-color: choice.on ? Theme.wine-line : Theme.line; background: choice.on ? Theme.wine-soft : transparent; }
+            HorizontalLayout { padding-left: 9px; padding-right: 9px; Text { text: choice.label; color: choice.on ? Theme.text : Theme.muted; font-size: 11.5px; font-weight: 600; vertical-alignment: center; } }
+        }
+    }
+    Field { label: "Filter files"; placeholder: "Filter files"; edited(text) => { Ui.file-query = text; Ui.filter-files(); } }
+    if Ui.files.length > 0: ListView { vertical-stretch: 1; for file in Ui.files: FileView { file: file; } }
+    if Ui.files.length == 0: VerticalLayout { vertical-stretch: 1; alignment: start; Quiet { text: "No files yet."; } }
+    SectionLabel { text: "WRITTEN TO THE VAULT"; }
+    for write in Ui.vault-writes: Clickable {
+        height: 22px;
+        ring-radius: 4px;
+        label: write.text;
+        clicked => { Ui.open-note(write.text); }
+        HorizontalLayout {
+            spacing: 10px;
+            Text { text: write.note; width: 40px; color: Theme.faint; font-size: Theme.small; vertical-alignment: center; }
+            Text { text: write.text; color: Theme.cherry-text; font-family: Theme.mono; font-size: 12px; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; }
+        }
+    }
+    if Ui.vault-writes.length == 0: Quiet { text: "Nothing written yet."; }
+}
+
+export component HivePage inherits Rectangle {
+    private property <string> drawer;
+    HorizontalLayout {
+        if !Ui.narrow: AgentsColumn { width: Ui.wide ? 300px : 272px; }
+        if !Ui.narrow: Rectangle { width: 1px; background: Theme.line; }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            if !Ui.wide: HorizontalLayout {
+                padding: 12px;
+                padding-bottom: 0;
+                spacing: 8px;
+                alignment: end;
+                if Ui.narrow: Btn { text: "Agents"; icon: "hive"; small: true; clicked => { root.drawer = root.drawer == "agents" ? "" : "agents"; } }
+                Btn { text: "Files"; icon: "file"; small: true; clicked => { root.drawer = root.drawer == "files" ? "" : "files"; } }
+            }
+            RunColumn { vertical-stretch: 1; }
+        }
+        if Ui.wide: Rectangle { width: 1px; background: Theme.line; }
+        if Ui.wide: FilesColumn { width: 320px; }
+    }
+    if !Ui.wide && root.drawer != "": Rectangle {
+        background: Theme.scrim;
+        TouchArea { clicked => { root.drawer = ""; } }
+        Rectangle {
+            x: parent.width - self.width;
+            width: 320px;
+            background: Theme.bg;
+            TouchArea { }
+            Rectangle { x: 0; width: 1px; background: Theme.line; }
+            if root.drawer == "files": FilesColumn { width: 100%; height: 100%; }
+            if root.drawer == "agents": AgentsColumn { width: 100%; height: 100%; }
+        }
+    }
+}

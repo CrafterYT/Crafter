@@ -1,0 +1,42 @@
+import { Theme } from "../theme.slint";
+import { Ui } from "../state.slint";
+import { Segmented } from "../components/controls.slint";
+import { EmptyState } from "../components/blocks.slint";
+import { Thread } from "../chat/thread.slint";
+import { Composer } from "../chat/composer.slint";
+import { Term, TerminalPanel } from "../chat/terminal.slint";
+
+export component ChatPage inherits Rectangle {
+    callback stop-asked;
+    private property <bool> shell: Term.open && Term.tab != "";
+    /// Goes up when the message box should have the keyboard.
+    in property <int> asked;
+    VerticalLayout {
+        HorizontalLayout {
+            alignment: center;
+            padding-top: 10px;
+            Segmented {
+                label: "View";
+                pad: 18px;
+                items: [{ id: "chat", label: "Chat" }, { id: "terminal", label: "Terminal" }];
+                current: Term.open ? "terminal" : "chat";
+                chosen(id) => { Term.show-view(id == "terminal"); }
+            }
+        }
+        if !Term.open && Ui.thread.length > 0: Thread { vertical-stretch: 1; }
+        if !Term.open && Ui.thread.length == 0: EmptyState { vertical-stretch: 1; icon: "chat"; text: "Say hello to " + Ui.assistant + ", or switch to Hive and give the agents a task."; }
+        if Term.open: HorizontalLayout {
+            vertical-stretch: 1;
+            padding: 14px;
+            padding-top: 10px;
+            padding-bottom: root.shell ? 14px : 8px;
+            TerminalPanel { }
+        }
+        if !root.shell: Composer {
+            private property <int> asked: root.asked;
+            changed asked => { self.focus-input(); }
+            init => { self.focus-input(); }
+            stop-asked => { root.stop-asked(); }
+        }
+    }
+}

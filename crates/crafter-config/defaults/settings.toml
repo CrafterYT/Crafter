@@ -1,0 +1,179 @@
+# Crafter's built-in defaults. A user's settings.toml only needs the values that differ.
+
+[vault]
+path = ""                      # Obsidian vault folder. Empty until the first-run wizard.
+subtree = "Hive"               # The one folder inside the vault that Crafter owns.
+id = ""                        # Which vault it is. Written by Crafter.
+
+[profile]
+active = "balanced"            # featherweight | balanced | performance
+
+[runtime]
+claude = ""                    # Path of claude.exe. Empty: Crafter looks for it.
+
+[route]
+active = "claude"              # claude | omniroute
+
+[route.omniroute]
+base_url = "http://localhost:20128"   # Without /v1.
+model = "crafter"              # A combo in OmniRoute. Without it: auto/best-free.
+auth_token = "omniroute"       # Placeholder. A real key goes in Windows Credential Manager.
+
+[task]
+budget_tokens = 150000         # Per task.
+budget_minutes = 30            # Per task.
+
+[routing]
+fast_roles = ["scout"]         # King gives these the fastest model. They only read.
+
+[agents]                       # Models for single agents, such as builder-1 = "opus".
+
+[king]
+model = ""                     # From models.toml. Empty: the first balanced one.
+effort = "Mid"                 # Low, Mid, High, Extra High or Max.
+confirm_plan_over_steps = 6    # Ask before running a plan with more tasks than this.
+confirm_budget_tokens = 300000 # Ask before running a plan estimated above this.
+
+[herald]
+name = "Crafter"               # What the voice in the chat is called.
+model = ""                     # From models.toml. Empty: the first fast one.
+effort = "Low"                 # Low, Mid, High, Extra High or Max.
+private = false                # While true, conversations are not written down.
+idle_close_minutes = 10        # Close the kept-warm session after this long without a message.
+
+[steward]
+daily_runs = 6                 # Background sessions per day.
+daily_tokens = 60000           # Background tokens per day (estimated).
+max_minutes_per_run = 5
+
+[review]
+min_change_lines = 15          # Larger Builder changes get a Reviewer.
+max_rounds = 2                 # Revision rounds before King asks the user.
+
+[memory]
+max_hits = 6                   # Notes in a memory brief.
+brief_tokens = 1500            # Size limit of a memory brief (estimated).
+
+[index]
+max_file_bytes = 1048576       # Larger files get a size-only entry.
+
+[self_profile]
+prompt_chars = 3000            # Self-profile text in Herald's prompt.
+agent_prompt_chars = 1500      # Self-profile text in a task agent's prompt.
+propose_facts = true           # The evening job may suggest facts about you.
+
+[workflow]
+min_repeat = 3                 # Repeats within 30 days before a playbook is proposed.
+
+[pc]
+hand = true                    # The Hand may use mouse, keyboard and apps.
+# A click on something with one of these words in its name waits for your yes. Whatever pays
+# or orders is never clicked at all.
+risky_words = [
+    "send", "submit", "post", "publish", "share", "reply", "delete", "remove", "erase",
+    "discard", "empty", "format", "buy", "pay", "order", "purchase", "checkout", "subscribe",
+    "transfer", "install", "uninstall", "sign out", "log out", "reset", "accept", "agree",
+    "confirm", "allow", "overwrite", "replace", "restart", "shut down",
+]
+press_enter = false            # In ChatGPT and Claude, after /ask wrote your prompt there.
+domains = []                   # Websites the browser may always open, like "github.com".
+
+[pc.apps]                      # Your names for apps, like: music = 'C:\Apps\Player.exe'
+
+[process]
+start_timeout_s = 60
+idle_timeout_s = 600           # No output while not waiting for the user.
+stop_grace_s = 10              # Time to stop politely before the process tree is ended.
+shutdown_grace_s = 15
+max_line_bytes = 1048576       # One line of agent output.
+max_output_bytes = 52428800    # All output of one session.
+
+[loop_guard]
+max_identical = 3              # Same tool, same input, in a row.
+window = 6                     # Calls checked for a back-and-forth pattern.
+poll_budget = 5                # Same read on the same target without a write.
+max_calls_without_checkpoint = 80
+
+[journal]
+paused = false
+private_apps = []              # More programs that are not named, such as "mybank.exe".
+idle_seconds = 120             # Stop recording after this long without input.
+raw_retention_days = 30
+
+[trash]
+retention_days = 30
+
+[logs]
+level = "info"                 # error | warn | info | debug | trace
+max_file_mb = 10               # Start a new file at this size.
+max_files = 5                  # Older files are deleted.
+session_retention_days = 14
+
+[events]
+queue = 1024                   # Events waiting per subscriber before old progress is dropped.
+commands = 64                  # Commands waiting for the core.
+
+# How Crafter looks. Changed in Settings, Appearance.
+[ui]
+theme = "dark"               # dark, light, or system (follow Windows)
+accent = "cherry"              # cherry | brown | orange | gold | yellow | green | blue | purple | pink
+sidebar_open = false
+chat_terminal = false         # The Chat page shows the Terminal view.
+orb_tier = "auto"            # auto, ultra, high, balanced, lite, or still
+orb_measured = "auto"        # The finest orb this PC managed. "auto" measures again.
+orb_behind = 16              # percent, 0 to 30: how visible the orb is behind the chat
+reduced_motion = false       # Windows' own animation switch is followed as well
+window_width = 1440
+window_height = 900
+window_maximized = false
+window_at = []                # Left and top of the window. Empty: Windows chooses.
+floating_orb = true           # The small orb on the desktop.
+floating_size = 88            # 72, 88 or 112
+floating_hides = true         # Hidden while Crafter itself is in front.
+floating_at = []              # Left and top. Empty: bottom right.
+tray = true                   # An icon beside the clock.
+keep_running = true           # Closing the window leaves Crafter in the tray.
+tray_explained = false        # Crafter has said so once.
+
+# Device profiles (build spec, section 32.1).
+
+# Weak PCs. Target: Core i5, 8 GB RAM, of which Windows already uses up to 5.5 GB.
+# Crafter and all its sessions together must stay under total_memory_mb.
+[profiles.featherweight]
+max_concurrent_sessions = 1    # Without Herald.
+herald_keep_warm = false
+worker_threads = 1
+blocking_threads = 1
+orb_tier = "lite"   # The finest orb that Auto may choose.
+ui_event_hz = 5
+reconcile_minutes = 60
+journal_sample_seconds = 10
+session_memory_floor_mb = 1024 # Free memory needed to start a session.
+session_memory_cap_mb = 900    # Hard limit per session.
+total_memory_mb = 2048         # Hard limit for Crafter and its sessions. 0 means no limit.
+
+[profiles.balanced]
+max_concurrent_sessions = 2
+herald_keep_warm = true
+worker_threads = 2
+blocking_threads = 2
+orb_tier = "balanced"   # The finest orb that Auto may choose.
+ui_event_hz = 10
+reconcile_minutes = 30
+journal_sample_seconds = 5
+session_memory_floor_mb = 3072
+session_memory_cap_mb = 2048
+total_memory_mb = 0
+
+[profiles.performance]
+max_concurrent_sessions = 4
+herald_keep_warm = true
+worker_threads = 4
+blocking_threads = 4
+orb_tier = "high"   # The finest orb that Auto may choose.
+ui_event_hz = 10
+reconcile_minutes = 15
+journal_sample_seconds = 5
+session_memory_floor_mb = 2048
+session_memory_cap_mb = 3072
+total_memory_mb = 0

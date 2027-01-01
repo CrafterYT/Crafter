@@ -1,0 +1,133 @@
+# Decisions
+
+One line each. The reasons are in the scratch vault, `Hive/01-Memory/Decisions/crafter/`.
+D1 to D28 come from the build specification.
+
+- **D1** Clean-slate build. No migration, no reuse of v5 code (there is none) or of older Crafter code.
+- **D2** **King** is the single orchestrator of work, implemented in Crafter.
+- **D3** **Claude Code is the only execution runtime**, behind a runtime adapter. The model route is Claude by default, with one optional user-selected gateway, OmniRoute (section 10.5). No local model runtimes.
+- **D4** **All Rust**: one Cargo workspace for the core and the GUI.
+- **D5** **Slint** for the GUI, with the femtovg OpenGL renderer by default and Slint's software renderer as the fallback. The HTML file is a visual reference only.
+- **D6** **Single process**: Slint's event loop on the main thread, a **tokio** runtime on a small worker pool for the core, and a bounded blocking pool for SQLite, indexing and file IO. Claude Code sessions run as supervised child processes.
+- **D7** Approvals, zone edits, grants, halts and settings changes **never cross a process boundary**: they are in-process calls from the GUI to the core. Agents reach Crafter only through a named pipe with a per-session token that cannot approve anything.
+- **D8** Vault Markdown is the source of truth. SQLite holds a rebuildable index, runtime state and raw activity samples, **outside the vault** in the app data folder.
+- **D9** "Learning" means: a lessons ledger, a self-profile, playbooks and proposed skills, all written as Markdown and retrieved before work.
+- **D10** Unlisted paths default to red; unclassified MCP and PC tools default to red.
+- **D11** Runtime mode (**native Windows** or **WSL2**) is chosen at first run. Native Windows is a **partial lock** for shell commands; WSL2 can reach a **hard lock** through Claude Code's OS sandbox if the self-test proves it.
+- **D12** Model, reasoning effort, runtime, authentication and per-agent overrides are **separate concepts** with separate types.
+- **D13** Effort labels are exactly **Low, Mid, High, Extra High, Max**; the adapter maps them to what Claude Code supports and reports approximations honestly.
+- **D14** **Herald** is a separate, always-available conversation lane with its own Claude Code session, outside King's concurrency limits. It talks, reads and hands off; it never edits files or acts.
+- **D15** Crafter has **no executable plugin system of its own**. It manages **Claude Code's** plugins and skills, and proposes new skills from the user's workflows.
+- **D16** Connections to Gmail, Google Calendar, Google Drive and GitHub are **MCP servers run by Claude Code**, configured per session by Crafter, with every tool classified (read, outbound, destructive).
+- **D17** PC control (apps, windows, UI Automation clicks) is a set of tools in **Crafter's own MCP helper**, used only by the **Hand** role, with risky actions held for a yes. Browser control uses a browser automation MCP server with a **dedicated profile**.
+- **D18** **Scheduled work prepares, never acts.**
+- **D19** **No voice** in this version.
+- **D20** The **activity journal** stores foreground **app names and durations only**, never titles, keystrokes, clipboard or screenshots.
+- **D21** Navigation is a **slim icon sidebar plus a top bar**.
+- **D22** The **particle orb** is a port of OpenUltron's neural orb (Apache 2.0) to Rust and GLSL, with quality tiers and a CPU fallback; it lives on Home, fades behind the chat, and can float on the desktop.
+- **D23** Packaging: Rust release build (LTO, stripped), an **Inno Setup** per-user installer and a **portable** zip of the same folder.
+- **D24** A **screen agent slot ("Dive")** is reserved: an interface, a disabled role and a placeholder in Settings, nothing more.
+- **D25** Slint is used under its **Royalty-free license**: the About page shows Slint's `AboutSlint` attribution. Ported OpenUltron code keeps its Apache 2.0 notice in `NOTICE`.
+- **D26** The Chat page has two views, **Chat** (answers only) and **Terminal** (full output plus real shells).
+- **D27** **Other agents** are optional adapters: watch, and control if allowed. All off by default; work happens in a separate copy.
+- **D28** **Launch** items, shortcuts and folder opening are user-owned; opening a folder never grants a zone by itself.
+- **D29** Set-up answers: code in D:\Crafter with local Git commits, a new scratch vault, private licence, unsigned Inno Setup installer, default budgets (150k tokens and 30 minutes per task; Steward 6 runs and 60k tokens a day), Rust on D:.
+- **D30** The Featherweight profile keeps Crafter and all its sessions under **2 GB** in total: 900 MB per session, and a session may start with 1 GB free.
+- **D31** WSL2 mode stays Planned. OmniRoute is planned with an optional API key.
+- **D32** State enums and their transitions live in `crafter-core`.
+- **D33** The `crafter` command is built as `crafter-cli.exe`. Packaging installs it as `bin\crafter.exe`.
+- **D34** Dates and times use `jiff`.
+- **D35** Log rotation is our own small writer. `tracing-appender` only moves writing off the calling thread.
+- **D36** A subscriber whose queue is full of events that must arrive is told it lagged and reloads the full state.
+- **D37** Event payloads are flat, as in section 28. `presence` also carries `caption`, and `run` carries `state`.
+- **D38** `option-ext` (MPL-2.0) is allowed as a single exception.
+- **D39** Crates are created in the phase that fills them.
+- **D40** Slint draws with OpenGL (FemtoVG) and falls back to its software renderer by itself. The orb does not depend on which one runs.
+- **D41** The core answers `LoadState` with one `state.load` event. The window asks for it at the start and whenever it fell behind.
+- **D42** Looks (theme, sidebar, orb, window size) are settings in `[ui]` of `settings.toml`. Only the core writes the file.
+- **D43** The Hive page takes the plan and the timeline from the chat cards of the run.
+- **D44** Text from outside (paths, names, messages) is shown literally, never as Markdown.
+- **D45** The window is tested without a screen by Slint's own testing crate. Debug information for that is only in development builds.
+- **D46** The application manifest is embedded by the linker, without another build dependency.
+- **D47** Added allowed licences: Zlib, ISC, BSL-1.0, BSD-2-Clause, BSD-3-Clause and Slint's Royalty-free 2.0. All allow a private program.
+- **D48** The moving Lite orb may miss the idle processor budget until Phase 2. It keeps its 24 frames a second.
+- **D49** The orb of the higher tiers is computed on the graphics card: a cloud of grains and a web of neurons, both in shaders.
+- **D50** The orb's texture is lent to Slint, and the orb draws just before Slint does.
+- **D51** Slint's feature `unstable-winit-030` is used for window events, focus and dragging.
+- **D52** In Auto the profile sets the finest tier, one measurement of the PC may lower it, and the governor moves below that. Choosing Auto again measures again.
+- **D53** The idle processor budget is met at Balanced (2.8 % of 3 %), which ends D48 for the main PC. The simulated weak PC is at the edge of its own (4.4 to 7 % of 5 %) with the moving Lite orb.
+- **D54** The dark page colour is `#0D0B0E`, not `#0D0B0C`.
+- **D55** The tray icon and all menus are Slint's own. `tray-icon` and `global-hotkey` are not used.
+- **D56** Only one Crafter runs for each settings folder. Creating the named pipe decides who it is; there is no separate mutex.
+- **D57** An opened folder is reported as locked until zones exist, and Crafter says so.
+- **D58** Commands on the Launch page run in a console window of their own, never through a shell, and programs are looked up only on the PATH.
+- **D59** Floating orb, tray icon and staying open are off until the user switches them on.
+- **D60** Changes to the user's Windows (start with Windows, File Explorer entries, jump list, Windows notifications) come with the installer.
+- **D61** The scan for hidden instructions lives in `crafter-core`.
+- **D62** A new event, `vault.status`, tells the window about the vault. Questions to the core, such as a search, go through `UiFacade::ask` and are answered to the asker only.
+- **D63** The index is thrown away and built again when its version, or the vault it was made from, differs.
+- **D64** Watching the vault uses `notify` with our own half-second pause.
+- **D65** Notes are drawn with Slint's `StyledText` from blocks read by `pulldown-cmark`. HTML in a note stays text, links open only on a click, and pictures are not loaded.
+- **D66** Builds keep only line numbers for debugging.
+- **D67** `notify` (CC0-1.0) is allowed as a second exception.
+- **D68** Paths that could mean two things are refused, not guessed: names that end in a dot or space, streams (`a.txt:b`), device names, hidden shares and links into nothing.
+- **D69** Deleting a folder needs the permission of the strictest folder inside it.
+- **D70** Folders named `.claude`, `.ssh`, `.aws` and `.gnupg` are always locked, wherever they are. So are Crafter's programs.
+- **D71** An answer to a yellow question never opens anything red. A read-only grant for a request to write lets the agent read and tells it so.
+- **D72** Grants with an end time are kept in `state\grants.json` until `state.db` exists. Grants for a run end with Crafter.
+- **D73** Broken rules are put aside as `permissions.broken.json`, and the last good version comes back only when the user clicks.
+- **D74** Terminal tabs use the ConPTY code that `alacritty_terminal` brings along. `portable-pty` is not used.
+- **D75** Stop closes the input of a session, waits for the grace time, and then ends its Job Object. Ctrl+Break is not sent.
+- **D76** Every session runs with `--restricted`, and gets its settings, rules and servers only from Crafter.
+- **D77** The self-test uses the real Claude Code with a scripted stand-in for the model, reached only on this PC.
+- **D78** Searching a folder that has a locked place inside is refused, with the reason.
+- **D79** A Claude Code tab in the terminal is the plain program, labelled "Zones do not apply here".
+- **D80** Release programs are built for size. What draws every frame, the database and the terminal are built for speed.
+- **D81** Cards, agents and the state of the orb live on one board in the core. The gate, Herald and King all write there, so a reload loses nothing.
+- **D82** The user's own words decide whether a handoff starts after three seconds or waits for a click. A list of verbs decides that, not the model.
+- **D83** After Stop, Herald can still talk. All other sessions stay refused until Resume.
+- **D84** A private talk runs in a session of its own. It is not logged, not in the output view, not in the notes and not saved by Claude Code.
+- **D85** Ordinary requests get a fixed plan: Scout, Builder, Reviewer. Only large ones are planned by a model, and those always ask first.
+- **D86** Crafter reads from the session's stream which files changed and which commands ran. What an agent says about itself is compared with that.
+- **D87** One run at a time. Tasks inside it run side by side, as many as the profile allows, and further requests wait in line.
+- **D88** Builders have no diff from Git. The Reviewer gets the changes as Crafter saw them, so it works in any folder.
+- **D89** King gives only Scouts the fastest model. The specification also allows it for Reviewers, but a weaker Reviewer misses mistakes. `routing.fast_roles` changes it.
+- **D90** The model route is shared by everything that starts Claude Code, so a switch counts at once for new sessions and never for running ones.
+- **D91** When a step goes wrong, the user decides: retry, skip or stop. Only an unreachable model is tried again without asking, and only if nothing was changed yet.
+- **D92** The state of a run is one file that exists only while the run is not over. If it is there at the start, Crafter was cut off, and a card offers to go on.
+- **D93** The same symptom, without numbers, paths and ids, always leads to the same lesson note. Only a fix that Crafter saw working counts as verified.
+- **D94** Crafter itself checks whether a fact comes from the user: its words have to be in the user's own message. If the user asked to keep it, it is saved with a button to undo. If they only mentioned it, it is proposed. Anything else is quarantined and can only be rejected.
+- **D95** A playbook is proposed right after the third similar run, from the plan of that run and without a model, instead of waiting for the weekly review. The words of requests are kept only as numbers.
+- **D96** A step of the reviewer in a playbook means "this gets a review however small it is". King starts the reviews itself, so such steps have to be the last ones.
+- **D97** Steward has no tool to write. Its answer is text, and Crafter puts it into its own note. That is stricter than a tool that may write some notes.
+- **D98** Jobs have a time of the day, days of the week, or an interval. There is no cron syntax, so the `croner` library is not needed. Missed jobs are skipped or run once.
+- **D99** The journal keeps one small text file for each day with spans of app names, not a database. A new span is one line, and old days are deleted as files.
+- **D100** While requests go to OmniRoute, agents get nothing about the user: no profile, journal, conversations or schedule, neither in prompts nor through Crafter's note tools, and Steward does not work.
+- **D101** Each tool of a connection has a class: reads, drafts, sends, deletes, or not decided. Crafter guesses the class from the name of the tool, the user can change it, and what is not decided is blocked.
+- **D102** Keys of connections are in Windows Credential Manager. They reach only the server that needs them, through its environment, and a role with a shell never gets a connection that has a key.
+- **D103** Herald gets a connection only when the user's words are about it. Otherwise a mail could speak to Herald in any talk.
+- **D104** The Hand works on Windows' list of controls, not on pictures of the screen. It sees names and roles, and apps that draw everything themselves stay closed to it.
+- **D105** The Hand is its own role that only the user can send, with /hand or a click. It is off until the user switches it on, pauses when the user uses the mouse or the keyboard, and has no way to type into password fields.
+- **D106** Other companies' agents are roles that King may use once the user has set them up. They work in a copy without locked folders and secret files, get no notes, and the Reviewer always looks at the changes before Crafter takes them over.
+- **D107** Going on with a session of another agent also happens in a copy, so that one rule holds for all of its work.
+- **D108** The user's own agent is a command that gets the task through its input and runs without a window, not in a terminal tab as the specification says. Only then can its changes be reviewed like all others.
+- **D109** Plain settings are rows that the core describes. The window draws them without knowing them, so a new setting needs no new page.
+- **D110** One piece of code makes Crafter's entries in Windows (right-click menu, PATH, shortcuts, start with Windows). The installer calls it as `crafter --entries`, and Settings uses the same, so the two cannot disagree.
+- **D111** A restore is only prepared while Crafter runs and takes place at its next start, after the present files were saved. If any zone would become looser, the zones stay as they are unless the user says yes to that too.
+- **D112** A skill is proposed from the names of tools only, when at least one of them is more than reading and editing files. The user writes what it is for. An accepted one still has to be installed in Settings, where its whole text is shown.
+- **D113** Removed skills are moved into `crafter-removed-skills`, not deleted. Plugins are changed only with Claude Code's own commands.
+- **D114** The uninstaller deletes only Crafter's own kinds of files in the settings folder, because another program may use a folder with the same name.
+- **D115** Messages stay in Crafter's own small window. Windows notifications, the badge on the taskbar and the jump list need an identity that an unsigned program does not have without more changes to the user's Windows.
+- **D116** Every profile gets 64 more threads for listening to other programs than its setting for work says. Windows keeps two of them busy for every open session, and with too few Herald could never be given a second message. The end-to-end tests run with the limits of the smallest profile. A session that takes no text for 30 seconds counts as ended.
+- **D117** Replaces D59. The tray icon and the small orb are on at first, and Settings, Background switches them off. Started with Windows, Crafter always sits in the tray, whatever the settings say.
+- **D118** Herald has Claude Code's own tools: read, search, change, run, web. It works in the open folder, and the zones decide as for everybody else. Small things it does itself, large ones go to King. While work is stopped it can only look. While it has a connection with a key, it has no shell (D102), and commands go to King.
+- **D119** If a model of OmniRoute gives no answer, Crafter goes on with the next free one of `models.toml`, in the same conversation. The one that failed rests for 2 minutes, or 30 if it needs a sign-in. Claude Code's own fallback does not cover used-up limits and sign-ins. Models that cost money are never in this list by themselves.
+- **D120** Reading a page needs no question on well-known websites, on ones that the user named and on ones already allowed. Any other one is asked for once in each session, and so is a very long address, because it could carry something away.
+- **D121** Replaces the start value in D105. The Hand is on at first. Whatever pays or orders is refused, also when the user says yes: names like "Buy now" and "Place your order", and the numbers of payment cards.
+- **D122** "Open Spotify" and `/hand open spotify` open the app without a model. Herald may open apps too, and nothing more of the Hand's tools. The list comes from Windows, so it has the apps of the Store.
+- **D123** The output in the Terminal is what Claude Code prints, as plain text without colours, times or columns. A line with the name of the agent comes only when another one begins.
+- **D124** The accent colour is one setting for the window and the orb. Black, white, the greys and the colours of the zones stay the same.
+- **D125** Replaces the start value in D59 once more: closing the window leaves Crafter in the tray, and Settings, Background changes it.
+- **D126** Replaces the list of models in D119. OmniRoute chooses the model: Crafter asks for its combo `crafter`, and for `auto/best-free` if that gives no answer. Asking for OpenRouter's free models one by one only used up the requests that they share. What 0.1.2 wrote into the settings counts as "OmniRoute chooses". One that gave no answer rests for 15 seconds, whatever the reason.
+- **D127** `/ask chatgpt` and `/ask claude` put a prompt into the app of that assistant. Claude has a link for it; into ChatGPT it is typed, and Crafter looks if it arrived. The user presses Enter, unless the full permissions for these apps are on, which is off at first. Crafter does not read the answers, because both companies limit automatic use.
+- **D128** The one who talks with the user is called Crafter, and the user can change that name in Settings, Assistant. Herald and King stay the names of the roles, in the code and in this file. Answers in the chat are formatted like notes: the same code reads both, so a link in an answer does nothing before it is clicked.

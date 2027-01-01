@@ -1,0 +1,281 @@
+import { Theme, Tone } from "../theme.slint";
+import { Ui, ZoneRow, ZoneSeen } from "../state.slint";
+import { Icon, IconBtn, Btn, ButtonStyle, Tag, Dot, Field, SwitchControl, Segmented, Clickable } from "../components/controls.slint";
+import { Card, CardTitle, Divider, PageHeader, Quiet } from "../components/blocks.slint";
+import { ListView, ScrollView } from "std-widgets.slint";
+
+/// One of the three lights of a folder. Filled is the zone that counts, a ring means that
+/// the folder has its own rule.
+component Light inherits Clickable {
+    in property <string> zone;
+    in property <bool> on;
+    in property <bool> own;
+    width: 22px;
+    height: 22px;
+    ring-radius: 11px;
+    accessible-role: radio-button;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    private property <length> size: root.on ? (root.own ? 12px : 9px) : root.hovered ? 9px : 7px;
+    if root.on && root.own: Rectangle { width: 18px; height: 18px; border-radius: 9px; background: Theme.zone(root.zone).with-alpha(0.25); }
+    Rectangle {
+        width: root.size;
+        height: root.size;
+        border-radius: root.size / 2;
+        background: root.on || root.hovered ? Theme.zone(root.zone) : Theme.zone(root.zone).with-alpha(0.3);
+    }
+}
+
+component FolderRow inherits Rectangle {
+    in property <ZoneRow> entry;
+    height: 32px;
+    border-radius: 8px;
+    background: Ui.zone-seen.path == root.entry.path ? Theme.wine-soft : touch.hovered ? Theme.panel2 : transparent;
+    HorizontalLayout {
+        padding-left: 4px + min(root.entry.depth, 12) * 16px;
+        padding-right: 8px;
+        spacing: 2px;
+        VerticalLayout {
+            alignment: center;
+            IconBtn {
+                icon: root.entry.open ? "chev" : "right";
+                label: (root.entry.open ? "Close " : "Open ") + root.entry.name;
+                clicked => { Ui.toggle-zone-folder(root.entry.path); }
+            }
+        }
+        touch := Clickable {
+            horizontal-stretch: 1;
+            ring-radius: 7px;
+            label: root.entry.name + ", " + Theme.zone-name(root.entry.zone) + ", " + root.entry.source;
+            clicked => { Ui.see-zone(root.entry.path); }
+            HorizontalLayout {
+                spacing: 7px;
+                VerticalLayout { alignment: center; Icon { name: root.entry.always ? "lock" : "folder"; size: 14px; } }
+                Text { text: root.entry.name; color: Theme.text; font-size: Theme.small; overflow: elide; vertical-alignment: center; }
+                Text { horizontal-stretch: 1; min-width: 0; text: root.entry.source; color: Theme.faint; font-size: Theme.tiny; overflow: elide; vertical-alignment: center; }
+            }
+        }
+        if !root.entry.always: HorizontalLayout {
+            for zone in ["green", "yellow", "red"]: VerticalLayout {
+                alignment: center;
+                Light {
+                    zone: zone;
+                    on: root.entry.zone == zone;
+                    own: root.entry.own;
+                    label: Theme.zone-name(zone) + " for " + root.entry.name;
+                    clicked => { Ui.set-zone(root.entry.path, zone); }
+                }
+            }
+        }
+        if !root.entry.always: VerticalLayout {
+            alignment: center;
+            IconBtn {
+                visible: root.entry.own;
+                icon: "refresh";
+                label: "Remove the rule of " + root.entry.name;
+                clicked => { Ui.remove-zone(root.entry.path); }
+            }
+        }
+        if root.entry.always: Text { text: "Always locked"; color: Theme.red; font-size: Theme.tiny; vertical-alignment: center; }
+    }
+}
+
+component ZoneCard inherits Clickable {
+    in property <string> zone;
+    in property <string> text;
+    private property <bool> on: Ui.zone-seen.zone == root.zone;
+    label: Theme.zone-name(root.zone) + ". " + root.text;
+    ring-radius: 10px;
+    horizontal-stretch: 1;
+    preferred-width: 100px;
+    accessible-role: radio-button;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    enabled: !Ui.zone-seen.always && Ui.zone-seen.path != "";
+    clicked => { Ui.set-zone(Ui.zone-seen.path, root.zone); }
+    Rectangle {
+        border-radius: 10px;
+        border-width: root.on ? 1.5px : 1px;
+        border-color: root.on ? Theme.zone(root.zone) : Theme.line;
+        background: root.on ? Theme.zone(root.zone).with-alpha(0.08) : root.hovered ? Theme.panel2 : transparent;
+    }
+    VerticalLayout {
+        padding: 10px;
+        spacing: 4px;
+        alignment: start;
+        HorizontalLayout {
+            spacing: 6px;
+            VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: Theme.zone(root.zone); } }
+            Text { text: Theme.zone-name(root.zone); color: Theme.text; font-size: Theme.small; font-weight: 600; }
+        }
+        Text { text: root.text; color: Theme.muted; font-size: 11.5px; wrap: word-wrap; }
+    }
+}
+
+component Allowed inherits VerticalLayout {
+    in property <string> op;
+    in property <string> green: "Allowed";
+    in property <string> yellow: "Ask each time";
+    HorizontalLayout {
+        height: 28px;
+        Text { width: 80px; text: root.op; color: Theme.muted; font-size: Theme.small; vertical-alignment: center; }
+        Text {
+            text: Ui.zone-seen.always ? "Blocked, always" : Ui.zone-seen.zone == "green" ? root.green : Ui.zone-seen.zone == "yellow" ? root.yellow : "Blocked, request only";
+            color: Ui.zone-seen.zone == "red" ? Theme.faint : Theme.text;
+            font-size: Theme.small;
+            vertical-alignment: center;
+        }
+    }
+    Divider { }
+}
+
+component Selected inherits Card {
+    CardTitle { text: "Selected folder"; icon: "folder"; }
+    if Ui.zone-seen.path == "": Quiet { text: "Choose a folder on the left."; }
+    if Ui.zone-seen.path != "": VerticalLayout {
+        spacing: 10px;
+        Rectangle {
+            background: Theme.panel2;
+            border-radius: 8px;
+            VerticalLayout { padding: 9px; Text { text: Ui.zone-seen.path; color: Theme.text; font-family: Theme.mono; font-size: 12px; wrap: char-wrap; } }
+        }
+        if Ui.zone-seen.always: Text { text: "This location is always locked. It protects keys, passwords or Crafter itself."; color: Theme.red; font-size: Theme.small; wrap: word-wrap; }
+        if Ui.zone-seen.sensitive && !Ui.zone-seen.always: Text { text: "Windows, your programs or all your files are here. Better choose a folder inside it."; color: Theme.yellow; font-size: Theme.small; wrap: word-wrap; }
+        if Ui.zone-seen.secrets && Ui.zone-seen.zone != "red": Text { text: "Files in this folder look like keys or passwords (.env, .key, .pem). Agents can read them here."; color: Theme.yellow; font-size: Theme.small; wrap: word-wrap; }
+        HorizontalLayout {
+            spacing: 8px;
+            ZoneCard { zone: "green"; text: "Agents read, create, edit and run things here without asking."; }
+            ZoneCard { zone: "yellow"; text: "Agents ask before they change anything here."; }
+            ZoneCard { zone: "red"; text: "Agents cannot open this. They can ask with a reason."; }
+        }
+        VerticalLayout {
+            Text { text: "What this folder allows"; color: Theme.muted; font-size: Theme.meta; font-weight: 600; }
+            Allowed { op: "Read"; yellow: Ui.zone-policy.yellow-reads ? "Allowed" : "Ask each time"; }
+            Allowed { op: "Create"; }
+            Allowed { op: "Edit"; }
+            Allowed { op: "Delete"; green: Ui.zone-policy.trash ? "Allowed, goes to a recoverable trash" : "Allowed, for good"; }
+            Allowed { op: "Run"; }
+        }
+        HorizontalLayout {
+            alignment: space-between;
+            Text { text: Ui.zone-seen.source; color: Theme.faint; font-size: Theme.meta; vertical-alignment: center; }
+            if Ui.zone-seen.own: Btn { text: "Remove this rule"; icon: "refresh"; small: true; clicked => { Ui.remove-zone(Ui.zone-seen.path); } }
+        }
+    }
+}
+
+component Policy inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> name;
+    in property <bool> on;
+    height: 36px;
+    Text { horizontal-stretch: 1; text: root.text; color: Theme.text; font-size: Theme.small; vertical-alignment: center; }
+    VerticalLayout { alignment: center; SwitchControl { label: root.text; on: root.on; clicked => { Ui.set-zone-policy(root.name, !root.on); } } }
+}
+
+component Entry inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> note;
+    in property <string> action;
+    callback acted;
+    spacing: 8px;
+    padding-top: 6px;
+    Text { horizontal-stretch: 1; min-width: 0; text: root.text; color: Theme.text; font-size: Theme.small; wrap: word-wrap; vertical-alignment: center; }
+    Text { text: root.note; color: Theme.faint; font-size: Theme.meta; vertical-alignment: center; }
+    VerticalLayout { alignment: center; Btn { text: root.action; label: root.action + ": " + root.text; small: true; clicked => { root.acted(); } } }
+}
+
+component Inspector inherits ScrollView {
+    content-width: self.visible-width;
+    content-height: cards.preferred-height;
+    cards := VerticalLayout {
+        width: root.visible-width;
+        padding-right: 8px;
+        spacing: 12px;
+        alignment: start;
+        Selected { }
+        Card {
+            CardTitle { text: "Test a path"; icon: "search"; }
+            HorizontalLayout {
+                spacing: 8px;
+                test := Field { horizontal-stretch: 1; label: "Path to test"; placeholder: "D:\\Vault\\Hive\\a.md"; accepted => { Ui.test-path(self.text); } }
+                Btn { text: "Check"; clicked => { Ui.test-path(test.text); } }
+            }
+            if Ui.zone-tested.source != "": HorizontalLayout {
+                padding-top: 8px;
+                spacing: 7px;
+                VerticalLayout { padding-top: 5px; Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: Theme.zone(Ui.zone-tested.zone); } }
+                Text { horizontal-stretch: 1; text: Theme.zone-name(Ui.zone-tested.zone) + " · " + Ui.zone-tested.source + (Ui.zone-tested.path != "" ? "\n" + Ui.zone-tested.path : ""); color: Theme.text; font-size: Theme.small; wrap: char-wrap; }
+            }
+        }
+        Card {
+            CardTitle { text: "Active grants"; icon: "clock"; note: Ui.zone-grants.length; }
+            if Ui.zone-grants.length == 0: Quiet { text: "No agent has more than the rules allow."; }
+            for grant in Ui.zone-grants: Entry { text: grant.text; note: grant.note; action: "Revoke"; acted => { Ui.revoke-grant(grant.id); } }
+        }
+        Card {
+            CardTitle { text: "Remembered"; icon: "shield"; note: "yellow only"; }
+            if Ui.zone-remembered.length == 0: Quiet { text: "Nothing remembered."; }
+            for known in Ui.zone-remembered: Entry { text: known.text; note: known.note; action: "Forget"; acted => { Ui.forget-decision(known.id); } }
+        }
+        Card {
+            CardTitle { text: "Rules for all zones"; icon: "gear"; }
+            Policy { name: "trash"; text: "Deletes in green go to a trash"; on: Ui.zone-policy.trash; }
+            Policy { name: "yellow-reads"; text: "Reads in yellow are free"; on: Ui.zone-policy.yellow-reads; }
+            Policy { name: "red-read-only"; text: "Red grants are read-only"; on: Ui.zone-policy.red-read-only; }
+            Text { text: "A red grant lasts"; color: Theme.text; font-size: Theme.small; }
+            Rectangle { height: 6px; }
+            HorizontalLayout { alignment: start; Segmented { label: "A red grant lasts"; pad: 8px; items: Ui.zone-lasts; current: Ui.zone-policy.lasts; chosen(id) => { Ui.set-grant-lasts(id); } } }
+        }
+        Card {
+            CardTitle { text: "What the hive enforces"; icon: "lock"; }
+            Text { text: "Crafter's own file work follows these rules now. Agents of Claude Code come with Phase 5, and are checked against the same rules."; color: Theme.muted; font-size: Theme.small; wrap: word-wrap; }
+            Rectangle { height: 8px; }
+            Rectangle {
+                background: Theme.panel2;
+                border-radius: 8px;
+                height: min(200px, json.preferred-height + 20px);
+                clip: true;
+                ScrollView {
+                    x: 10px; y: 10px; width: parent.width - 14px; height: parent.height - 14px;
+                    content-width: self.visible-width;
+                    content-height: json.preferred-height;
+                    json := TextInput { width: parent.width; read-only: true; accessible-label: "The rules"; text: Ui.zone-rules; color: Theme.text; font-family: Theme.mono; font-size: 11.5px; wrap: char-wrap; }
+                }
+            }
+            Rectangle { height: 8px; }
+            HorizontalLayout { alignment: start; Btn { text: "Copy"; label: "Copy the rules"; icon: "clip"; small: true; clicked => { json.select-all(); json.copy(); json.clear-selection(); } } }
+        }
+    }
+}
+
+export component ZonesPage inherits VerticalLayout {
+    padding: Ui.wide ? 24px : 16px;
+    PageHeader { title: "Zones"; subtitle: "Where agents can go. Green flows, yellow asks, red is locked."; }
+    HorizontalLayout {
+        vertical-stretch: 1;
+        spacing: 16px;
+        Card {
+            horizontal-stretch: 1;
+            pad: 12px;
+            VerticalLayout {
+                spacing: 8px;
+                Text { text: "Where agents can go"; color: Theme.text; font-family: Theme.display; font-size: 15px; font-weight: 600; }
+                Text { text: "Click a light to set a folder's zone. Folders follow their parent until you set their own."; color: Theme.faint; font-size: Theme.meta; wrap: word-wrap; }
+                Rectangle {
+                    height: 36px;
+                    border-radius: 8px;
+                    background: Theme.panel2;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 8px;
+                        Text { horizontal-stretch: 1; text: "Everything not listed"; color: Theme.text; font-weight: 600; font-size: Theme.small; vertical-alignment: center; }
+                        VerticalLayout { alignment: center; Tag { text: "Unlisted paths are locked"; tone: red; } }
+                    }
+                }
+                ListView { vertical-stretch: 1; for entry in Ui.zone-rows: FolderRow { entry: entry; } }
+            }
+        }
+        Inspector { width: Ui.narrow ? 330px : 420px; }
+    }
+}

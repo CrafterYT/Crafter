@@ -1,0 +1,183 @@
+import { Theme, Tone } from "../theme.slint";
+import { Ui, TextRow } from "../state.slint";
+import { Icon, Clickable, Chip, Segmented, Field, Dot, HexAvatar, LinkText } from "../components/controls.slint";
+import { Card, CardTitle, Divider, Quiet } from "../components/blocks.slint";
+import { ScrollView } from "std-widgets.slint";
+
+export component SendButton inherits Clickable {
+    in property <bool> stops;
+    label: root.stops ? "Stop the run" : "Send";
+    width: 38px;
+    height: 38px;
+    ring-radius: 19px;
+    Rectangle {
+        border-radius: 19px;
+        background: root.stops ? Theme.red : root.hovered ? Theme.cherry-hover : Theme.cherry;
+        animate background { duration: Theme.hover; }
+        Icon { name: root.stops ? "stop" : "up"; colorize: Theme.on-accent; }
+    }
+}
+
+export component TargetSwitch inherits Segmented {
+    label: "Send to";
+    items: [{ id: "herald", label: Ui.assistant }, { id: "hive", label: "Hive" }];
+    current: Ui.target;
+    chosen(id) => { Ui.set-target(id); }
+}
+
+component Line inherits VerticalLayout {
+    in property <bool> first;
+    if !root.first: Divider { }
+    HorizontalLayout { spacing: 10px; height: 34px; @children }
+}
+
+component LineText inherits Text {
+    color: Theme.text;
+    overflow: elide;
+    vertical-alignment: center;
+    horizontal-stretch: 1;
+}
+
+component HomeCard inherits Card {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> note;
+    vertical-stretch: 1;
+    VerticalLayout {
+        alignment: start;
+        CardTitle { icon: root.icon; text: root.title; note: root.note; }
+        @children
+    }
+}
+
+component CardGrid {
+    in property <int> columns;
+    in property <length> cell: (self.width - (self.columns - 1) * 16px) / self.columns;
+    in property <length> row-height: 200px;
+    preferred-height: ceil(6 / self.columns) * (self.row-height + 16px) - 16px;
+    height: self.preferred-height;
+    HomeCard {
+        x: 0; y: 0; width: root.cell; height: root.row-height;
+        icon: "sun"; title: "Today"; note: Ui.brief-note;
+        for item[index] in Ui.brief: Line { first: index == 0; LineText { text: item; } }
+        if Ui.brief.length == 0: Quiet { text: "No brief yet. One is written each morning."; }
+        if Ui.brief.length > 0: Line { LinkText { text: "Open brief"; clicked => { Ui.go("schedule"); } } Rectangle { } }
+    }
+    HomeCard {
+        x: mod(1, root.columns) * (root.cell + 16px); y: floor(1 / root.columns) * (root.row-height + 16px); width: root.cell; height: root.row-height;
+        icon: "flag"; title: "Waiting for you"; note: Ui.waits.length;
+        for item[index] in Ui.waits: Line {
+            first: index == 0;
+            VerticalLayout { alignment: center; Dot { tone: item.tone; } }
+            LineText { text: item.text; }
+            LinkText { text: "Open"; clicked => { Ui.open-waiting(item.id); } }
+        }
+        if Ui.waits.length == 0: Quiet { text: "Nothing waiting. Nice."; }
+    }
+    HomeCard {
+        x: mod(2, root.columns) * (root.cell + 16px); y: floor(2 / root.columns) * (root.row-height + 16px); width: root.cell; height: root.row-height;
+        icon: "hive"; title: "Working now"; note: Ui.working.length;
+        for agent[index] in Ui.working: Line {
+            first: index == 0;
+            VerticalLayout { alignment: center; HexAvatar { kind: agent.role; short: agent.short; size: 22px; font-scale: 0.45; } }
+            Text { text: agent.name; color: Theme.text; font-weight: 700; vertical-alignment: center; }
+            LineText { text: agent.task; color: Theme.muted; }
+        }
+        if Ui.working.length == 0: Quiet { text: "No agents working. " + Ui.assistant + " is here to talk."; }
+    }
+    HomeCard {
+        x: mod(3, root.columns) * (root.cell + 16px); y: floor(3 / root.columns) * (root.row-height + 16px); width: root.cell; height: root.row-height;
+        icon: "clock"; title: "Coming up";
+        for item[index] in Ui.coming-up: Line {
+            first: index == 0;
+            VerticalLayout { alignment: center; Dot { tone: item.tone; } }
+            LineText { text: item.text; }
+            Text { text: item.note; color: Theme.faint; vertical-alignment: center; }
+        }
+        if Ui.coming-up.length == 0: Quiet { text: "Nothing planned."; }
+    }
+    HomeCard {
+        x: mod(4, root.columns) * (root.cell + 16px); y: floor(4 / root.columns) * (root.row-height + 16px); width: root.cell; height: root.row-height;
+        icon: "inbox"; title: "Inbox"; note: Ui.proposals + Ui.captures;
+        if Ui.proposals + Ui.captures > 0: VerticalLayout {
+            Line { first: true; LineText { text: Ui.proposals + (Ui.proposals == 1 ? " proposal" : " proposals") + " about you and your workflows"; } }
+            Line { LineText { text: Ui.captures + (Ui.captures == 1 ? " captured note" : " captured notes"); } }
+            Line { LinkText { text: "Review"; clicked => { Ui.go("inbox"); } } Rectangle { } }
+        }
+        if Ui.proposals + Ui.captures == 0: Quiet { text: "Inbox is empty."; }
+    }
+    HomeCard {
+        x: mod(5, root.columns) * (root.cell + 16px); y: floor(5 / root.columns) * (root.row-height + 16px); width: root.cell; height: root.row-height;
+        icon: "journal"; title: "Yesterday";
+        for item[index] in Ui.yesterday: Line { first: index == 0; LineText { text: item; } }
+        if Ui.yesterday.length > 0: Line { LinkText { text: "Open journal"; clicked => { Ui.go("journal"); } } Rectangle { } }
+        if Ui.yesterday.length == 0: Quiet { text: "No journal for yesterday."; }
+    }
+}
+
+export component HomePage inherits ScrollView {
+    private property <length> pad: Ui.wide ? 24px : 16px;
+    private property <length> column: min(1180px, self.visible-width - 2 * root.pad);
+    content-width: self.visible-width;
+    content-height: body.preferred-height;
+    public function focus-composer() { ask.focus(); }
+    function submit() {
+        if (!ask.text.is-empty) { Ui.send(ask.text, Ui.target); ask.text = ""; }
+    }
+    body := VerticalLayout {
+        x: (root.visible-width - self.width) / 2;
+        width: root.column;
+        padding-top: root.pad;
+        padding-bottom: root.pad;
+        Rectangle {
+            height: Ui.short-window ? 400px : 500px;
+            Text { y: parent.height - (Ui.short-window ? 16px : 22px); text: Ui.caption; color: Theme.muted; }
+        }
+        HorizontalLayout {
+            alignment: center;
+            padding-top: 18px;
+            padding-bottom: 26px;
+            Rectangle {
+                width: min(680px, root.column);
+                height: 56px;
+                border-radius: 20px;
+                border-width: 1px;
+                border-color: ask.has-focus ? Theme.cherry : Theme.line2;
+                background: Theme.panel;
+                drop-shadow-blur: 50px;
+                drop-shadow-offset-y: 18px;
+                drop-shadow-color: Theme.shadow;
+                HorizontalLayout {
+                    padding: 9px;
+                    padding-left: 17px;
+                    spacing: 10px;
+                    VerticalLayout { alignment: center; TargetSwitch { } }
+                    ask := Field {
+                        bare: true;
+                        height: 38px;
+                        text-size: 14.5px;
+                        horizontal-stretch: 1;
+                        label: "Talk to " + Ui.assistant + " or give the hive a task";
+                        placeholder: "Talk to " + Ui.assistant + ", or give the hive a task";
+                        accepted => { root.submit(); }
+                        edited(text) => { Ui.typing(text); }
+                    }
+                    SendButton { clicked => { root.submit(); } }
+                }
+            }
+        }
+        if Ui.recents.length > 0: HorizontalLayout {
+            alignment: center;
+            spacing: 8px;
+            padding-bottom: 22px;
+            Text { text: "Recent folders"; color: Theme.faint; font-size: Theme.small; vertical-alignment: center; }
+            for folder in Ui.recents: Chip { text: folder.name; tip: folder.path; icon: "folder"; clicked => { Ui.open-recent(folder.path); } }
+        }
+        if !Ui.vault-connected: HorizontalLayout {
+            alignment: center;
+            padding-bottom: 22px;
+            Chip { text: "Connect your vault, so Crafter can remember"; icon: "db"; clicked => { Ui.go("vault"); } }
+        }
+        CardGrid { columns: Ui.narrow ? 1 : Ui.wide ? 3 : 2; width: root.column; }
+    }
+}

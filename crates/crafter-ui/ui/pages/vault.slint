@@ -1,0 +1,184 @@
+import { Theme, Tone } from "../theme.slint";
+import { Ui, VaultRow, VaultHit } from "../state.slint";
+import { Icon, Btn, ButtonStyle, Tag, Field, Clickable, LinkText } from "../components/controls.slint";
+import { BlockView, Card, Divider, EmptyState, PageHeader, Quiet, SectionLabel } from "../components/blocks.slint";
+import { ListView, ScrollView } from "std-widgets.slint";
+
+component TypeDot inherits VerticalLayout {
+    in property <string> kind;
+    alignment: center;
+    Rectangle { width: 7px; height: 7px; border-radius: 3.5px; background: Theme.note(root.kind); }
+}
+
+component TreeRow inherits Clickable {
+    in property <VaultRow> entry;
+    private property <bool> selected: !root.entry.folder && Ui.note.path == root.entry.path;
+    label: root.entry.name;
+    height: 27px;
+    ring-radius: 7px;
+    accessible-expandable: root.entry.folder;
+    accessible-expanded: root.entry.open;
+    clicked => { if root.entry.folder { Ui.toggle-folder(root.entry.path); } else { Ui.open-note(root.entry.path); } }
+    Rectangle { border-radius: 7px; background: root.selected ? Theme.wine-soft : root.hovered ? Theme.panel2 : transparent; }
+    HorizontalLayout {
+        padding-left: 6px + min(root.entry.depth, 12) * 14px;
+        padding-right: 8px;
+        spacing: 6px;
+        if root.entry.folder: VerticalLayout { alignment: center; Icon { name: root.entry.open ? "chev" : "right"; size: 13px; } }
+        if root.entry.folder: VerticalLayout { alignment: center; Icon { name: "folder"; size: 14px; } }
+        if !root.entry.folder: TypeDot { kind: root.entry.kind; }
+        Text { horizontal-stretch: 1; text: root.entry.name; color: Theme.text; font-size: Theme.small; overflow: elide; vertical-alignment: center; }
+        if root.entry.folder: Text { text: root.entry.notes; color: Theme.faint; font-size: Theme.tiny; vertical-alignment: center; }
+    }
+}
+
+component HitRow inherits Clickable {
+    in property <VaultHit> hit;
+    label: root.hit.title;
+    height: 62px;
+    ring-radius: 8px;
+    clicked => { Ui.open-note(root.hit.path); }
+    Rectangle { border-radius: 8px; background: Ui.note.path == root.hit.path ? Theme.wine-soft : root.hovered ? Theme.panel2 : transparent; }
+    HorizontalLayout {
+        padding: 7px;
+        spacing: 8px;
+        TypeDot { kind: root.hit.kind; }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text { text: root.hit.title; color: Theme.text; font-size: Theme.small; font-weight: 600; overflow: elide; }
+            if root.hit.summary != "": Text { text: root.hit.summary; color: Theme.muted; font-size: 12px; overflow: elide; }
+            Text { text: root.hit.path; color: Theme.faint; font-family: Theme.mono; font-size: 10.5px; overflow: elide; }
+        }
+    }
+}
+
+component Side inherits Card {
+    pad: 12px;
+    VerticalLayout {
+        spacing: 8px;
+        Field { label: "Search memory"; placeholder: "Search memory"; edited(text) => { Ui.search-notes(text); } }
+        Text {
+            text: Ui.vault-searching ? Ui.vault-timing : Ui.vault-notes + (Ui.vault-notes == 1 ? " note" : " notes") + " indexed" + (Ui.vault-indexing ? " · looking for changes" : "");
+            color: Theme.faint;
+            font-size: Theme.meta;
+        }
+        if !Ui.vault-searching: ListView { vertical-stretch: 1; for entry in Ui.vault-rows: TreeRow { entry: entry; } }
+        if Ui.vault-searching: ListView { vertical-stretch: 1; for hit in Ui.vault-hits: HitRow { hit: hit; } }
+    }
+}
+
+component Fact inherits HorizontalLayout {
+    in property <string> name;
+    spacing: 10px;
+    Text { width: 70px; text: root.name; color: Theme.faint; font-size: Theme.small; }
+    @children
+}
+
+component NotePane inherits Card {
+    pad: 0px;
+    if Ui.note.path == "": EmptyState { icon: "book"; text: "Choose a note on the left, or search."; }
+    if Ui.note.path != "": scroll := ScrollView {
+        private property <string> path: Ui.note.path;
+        changed path => { self.content-y = 0; }
+        content-width: self.visible-width;
+        content-height: body.preferred-height;
+        body := VerticalLayout {
+            width: scroll.visible-width;
+            padding: 18px;
+            alignment: start;
+            HorizontalLayout { spacing: 6px; alignment: start; for chip in Ui.note.chips: Tag { text: chip; } }
+            Rectangle { height: 8px; }
+            Text { text: Ui.note.title; color: Theme.text; font-family: Theme.display; font-size: 24px; font-weight: 600; wrap: word-wrap; }
+            Rectangle { height: 10px; }
+            if Ui.note.proposal != "": Rectangle {
+                background: Theme.yellow-soft;
+                border-radius: 10px;
+                HorizontalLayout {
+                    padding: 10px;
+                    spacing: 10px;
+                    Text { horizontal-stretch: 1; text: "Crafter wanted to change this note but you edited it. Review the proposal."; color: Theme.text; font-size: Theme.small; wrap: word-wrap; vertical-alignment: center; }
+                    Btn { text: "Open the proposal"; small: true; clicked => { Ui.open-note(Ui.note.proposal); } }
+                }
+            }
+            if Ui.note.proposal != "": Rectangle { height: 10px; }
+            Rectangle {
+                background: Theme.panel2;
+                border-radius: 10px;
+                border-width: 1px;
+                border-color: Theme.line;
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 5px;
+                    if Ui.note.kind != "": Fact { name: "type"; Text { horizontal-stretch: 1; text: Ui.note.kind; color: Theme.text; font-size: Theme.small; } }
+                    if Ui.note.status != "": Fact { name: "status"; Text { horizontal-stretch: 1; text: Ui.note.status; color: Theme.text; font-size: Theme.small; } }
+                    if Ui.note.summary != "": Fact { name: "summary"; Text { horizontal-stretch: 1; text: Ui.note.summary; color: Theme.text; font-size: Theme.small; wrap: word-wrap; } }
+                    if Ui.note.tags.length > 0: Fact { name: "tags"; HorizontalLayout { horizontal-stretch: 1; alignment: start; spacing: 5px; for tag in Ui.note.tags: Tag { text: tag; } } }
+                    Fact { name: "path"; Text { horizontal-stretch: 1; text: Ui.note.path; color: Theme.text; font-family: Theme.mono; font-size: 12px; wrap: char-wrap; } }
+                }
+            }
+            Rectangle { height: 14px; }
+            for block in Ui.note-blocks: BlockView { block: block; follow(number) => { Ui.follow-link(number); } }
+        }
+    }
+}
+
+/// Choosing the vault: a path, what would happen to it, and the click that does it.
+component Connect inherits ScrollView {
+    content-width: self.visible-width;
+    content-height: max(self.visible-height, steps.preferred-height);
+    steps := HorizontalLayout {
+        width: root.visible-width;
+        alignment: center;
+        VerticalLayout { alignment: start; Card {
+            width: min(680px, root.visible-width);
+            pad: 20px;
+            VerticalLayout {
+                alignment: start;
+                spacing: 12px;
+                Text { text: "Connect your Obsidian vault"; color: Theme.text; font-family: Theme.display; font-size: 17px; font-weight: 600; }
+                Text { text: "Crafter keeps its memory as plain Markdown notes in one folder of your vault, named " + Ui.vault-subtree + ". It writes nowhere else in the vault. Any folder works, with or without Obsidian."; color: Theme.muted; wrap: word-wrap; }
+                if Ui.vault-problem != "": Text { text: Ui.vault-problem; color: Theme.red; wrap: word-wrap; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Field { horizontal-stretch: 1; label: "Vault folder"; placeholder: "D:\\Vault"; text <=> Ui.vault-path; edited => { Ui.vault-setup = { }; } accepted => { Ui.check-vault(); } }
+                    Btn { text: "Browse"; icon: "folder"; clicked => { Ui.browse-vault(); } }
+                    Btn { text: "Check"; enabled: Ui.vault-path != ""; clicked => { Ui.check-vault(); } }
+                }
+                if Ui.vault-setup.error != "": Text { text: Ui.vault-setup.error; color: Theme.red; wrap: word-wrap; }
+                if Ui.vault-setup.checked: VerticalLayout {
+                    spacing: 8px;
+                    if Ui.vault-setup.taken: Text { text: Ui.vault-setup.folder + " exists already and was not made by this Crafter. If you continue, Crafter adds its own notes to it. It does not change or remove what is there."; color: Theme.yellow; wrap: word-wrap; }
+                    if Ui.vault-setup.known: Text { text: "This vault already has Crafter's notes. They will be used again."; color: Theme.green; wrap: word-wrap; }
+                    if !Ui.vault-setup.obsidian: Text { text: "Obsidian has not opened this folder yet. That is fine; you can open it as a vault later."; color: Theme.faint; font-size: Theme.small; wrap: word-wrap; }
+                    if Ui.vault-setup.creates.length > 0: SectionLabel { text: "CRAFTER WILL CREATE THESE FOLDERS"; }
+                    if Ui.vault-setup.creates.length > 0: Rectangle {
+                        height: min(220px, Ui.vault-setup.creates.length * 20px + 16px);
+                        background: Theme.panel2;
+                        border-radius: 8px;
+                        ListView {
+                            x: 10px; y: 8px; width: parent.width - 12px; height: parent.height - 16px;
+                            for folder in Ui.vault-setup.creates: Text { height: 20px; text: folder; color: Theme.text; font-family: Theme.mono; font-size: 12px; vertical-alignment: center; }
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: end;
+                        Btn { text: Ui.vault-setup.taken ? "Use this folder" : "Connect"; style: ButtonStyle.primary; clicked => { Ui.connect-vault(); } }
+                    }
+                }
+            }
+        } }
+    }
+}
+
+export component VaultPage inherits VerticalLayout {
+    padding: Ui.wide ? 24px : 16px;
+    PageHeader { title: "Vault"; subtitle: "Everything Crafter remembers, as plain notes you own."; }
+    if !Ui.vault-connected: Connect { vertical-stretch: 1; }
+    if Ui.vault-connected: HorizontalLayout {
+        vertical-stretch: 1;
+        spacing: 16px;
+        Side { width: Ui.narrow ? 260px : 340px; }
+        NotePane { horizontal-stretch: 1; }
+    }
+}
